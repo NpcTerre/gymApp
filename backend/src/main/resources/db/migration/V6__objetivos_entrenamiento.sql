@@ -7,7 +7,7 @@
 -- pueden ajustar sin migración. Estas tablas sólo guardan lo que el
 -- usuario elige o personaliza.
 --
--- (V5 queda para las medidas corporales, que van en otra rama.)
+-- (V5 son las medidas corporales.)
 -- =====================================================================
 
 -- Objetivo general: decide el rango de series semanales por músculo y el

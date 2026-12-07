@@ -95,7 +95,12 @@ Todo exige sesión (cookie de la PWA o `Authorization: Bearer`) salvo `login`, `
 | GET | `/api/sessions/repeat?label=Empuje` | Borrador con los ejercicios y pesos de la última sesión |
 | GET | `/api/metrics/progression/{exerciseId}` | Mejor 1RM estimado, serie top y volumen por sesión |
 | GET | `/api/metrics/weekly-volume?weeks=8` | Series efectivas por músculo y semana |
-| GET | `/api/metrics/muscle-volume?weeks=12` | Lo mismo con el objetivo de cada músculo, para el panel |
+| PUT | `/api/body/measurements/{día}` | Medidas de un día (`2026-12-07`): idempotente, sustituye ese día |
+| GET | `/api/body/measurements?days=365` | Historial de medidas corporales |
+| DELETE | `/api/body/measurements/{día}` | Borrar las medidas de un día |
+| GET/PUT | `/api/body/settings` | Qué medidas sigues y cada cuántos días toca pesarse y medirse |
+| GET | `/api/body/relative-strength?weeks=12` | 1RM estimado ÷ peso corporal por semana en los básicos |
+| GET | `/api/metrics/muscle-volume?weeks=12` | Series por músculo y semana con el objetivo de cada músculo, para el panel |
 | GET | `/api/metrics/records` | Récords por ejercicio (1RM estimado, peso, volumen) |
 | GET/PUT | `/api/training/settings` | Objetivo (hipertrofia, fuerza, mantenimiento) y zonas delicadas |
 | GET | `/api/training/load-suggestions` | Qué peso toca la próxima vez en cada ejercicio |
@@ -133,7 +138,8 @@ Migraciones en [`backend/src/main/resources/db/migration`](backend/src/main/reso
 2. `V2__catalogo_ejercicios.sql`: 16 músculos, 65 ejercicios y ~250 alias en español.
 3. `V3__vistas_metricas.sql`: 1RM estimado, progresión y volumen semanal por músculo.
 4. `V4__catalogo_ampliado.sql`: 17 ejercicios de máquina y polea y ~60 alias más, sacados de importar notas reales.
-5. `V6__objetivos_entrenamiento.sql`: objetivo, zonas delicadas y rangos personalizados por músculo y ejercicio.
+5. `V5__medidas_corporales.sql`: medidas corporales ampliadas y sus ajustes.
+6. `V6__objetivos_entrenamiento.sql`: objetivo, zonas delicadas y rangos personalizados por músculo y ejercicio.
 
 ## Privacidad
 
@@ -147,6 +153,7 @@ con datos ficticios.
 - [x] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
 - [x] Importar las notas antiguas del bloc de notas ([`tools/import`](tools/import))
 - [x] Sugerencias de carga (doble progresión, vuelta tras un parón), objetivos de volumen por músculo, récords
-- [ ] Check-in diario y medidas corporales en la PWA
+- [x] Medidas corporales: peso medio semanal, tendencia, indicadores y fuerza relativa ([detalles](docs/medidas.md))
+- [ ] Check-in diario en la PWA
 - [ ] Calendario (iCal): horas de estudio, exámenes, días cargados
 - [x] Login y despliegue con demo pública

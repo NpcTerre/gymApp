@@ -58,7 +58,7 @@ main { flex: 1; padding: 0.75rem 0.75rem calc(5rem + env(safe-area-inset-bottom)
 
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: var(--surface); border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -67,7 +67,9 @@ main { flex: 1; padding: 0.75rem 0.75rem calc(5rem + env(safe-area-inset-bottom)
   padding: 0.5rem 0; color: var(--text-2); text-decoration: none; font-size: 0.8rem;
 }
 .tabbar a span { font-size: 1.3rem; }
+.tabbar a { position: relative; }
 .tabbar a.active { color: var(--accent); font-weight: 600; }
+.tab-dot { position: absolute; top: 0.4rem; left: calc(50% + 0.75rem); width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 
 .badge { font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .badge-ok { color: var(--ok); }
@@ -255,3 +257,34 @@ button.link.inline { width: auto; padding: 0; min-height: 0; display: inline; fo
 .records strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .records small { color: var(--text-2); font-size: 0.8rem; }
 .pick-list button.on { border-color: var(--accent); }
+/* Cuerpo */
+.reminders { display: grid; gap: 0.4rem; }
+.reminder {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.8rem; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--warn);
+}
+.body .row .settings-btn { flex: 0 0 auto; }
+.insight { margin: 0.3rem 0 0.5rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: var(--surface-2); font-size: 0.92rem; }
+.indicators { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.5rem; }
+.indicators li { display: flex; flex-direction: column; gap: 0.1rem; }
+.indicators strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.indicators small, .indicator-label { color: var(--text-2); font-size: 0.85rem; }
+.strength-row { display: flex; justify-content: space-between; align-items: baseline; width: 100%; gap: 0.5rem; }
+.pick-list button.on { border-color: var(--accent); }
+.strength-row strong { font-variant-numeric: tabular-nums; }
+.strength-row .up { color: var(--ok); }
+.strength-row .down { color: var(--danger); }
+.table-scroll { overflow-x: auto; }
+tr.clickable { cursor: pointer; }
+.measure-form { display: grid; gap: 0.6rem; }
+.measure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; }
+.measure-day { display: grid; gap: 0.25rem; }
+.measure-day input { padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); width: 100%; }
+.measure input[type='text'] { text-align: center; font-size: 1.2rem; font-weight: 600; padding: 0.4rem 0.2rem; min-width: 0; font-variant-numeric: tabular-nums; }
+.measure input::placeholder { color: var(--text-2); font-weight: 400; opacity: 0.7; }
+.measure.invalid input { border-color: var(--danger); }
+.measure-delta { color: var(--accent); font-weight: 600; }
+.measure-help summary { cursor: pointer; color: var(--accent); min-height: 36px; display: flex; align-items: center; }
+.measure-help ul { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--text-2); }
+.danger-link { color: var(--danger) !important; }
