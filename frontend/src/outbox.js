@@ -9,10 +9,12 @@
 //   2xx          -> se quita de la cola
 //   4xx          -> error del dato, no de la red: pasa a "failed" para que se vea
 //                   y no bloquea al resto (salvo 408/429, que se reintentan)
+//   401/403      -> sesión caducada: no es culpa del dato. Se para y se
+//                   conserva todo hasta volver a entrar
 //   5xx o sin red -> se para y se reintenta más tarde, conservando el orden
 import { load, save } from './storage.js';
 
-const RETRYABLE_4XX = new Set([408, 429]);
+const RETRYABLE_4XX = new Set([401, 403, 408, 429]);
 
 export function createOutbox({ send, storageKey = 'outbox', onChange = () => {} }) {
   let state = load(storageKey, { ops: [], failed: [], seq: 0 });
