@@ -1,5 +1,97 @@
 # gymApp
 
-App personal para registrar entrenamientos de gimnasio desde el móvil (PWA) y analizar la progresión.
+App personal para registrar entrenamientos desde el móvil en pocos segundos y
+analizar la progresión: 1RM estimado, volumen semanal por músculo, medidas
+corporales y, más adelante, cómo influyen el sueño, el estrés y los exámenes en
+el rendimiento.
 
-En construcción.
+> Estado: modelo de datos y API del MVP. La PWA llega en el siguiente paso.
+
+## El problema
+
+Antes apuntaba los entrenos en el bloc de notas del móvil:
+
+```
+Press Plano Libre 40-10/50-8/45-8
+```
+
+El mismo ejercicio acababa escrito de cinco formas distintas y era imposible
+sacar métricas. Esta app separa **qué ejercicio** (catálogo con alias), **cómo
+lo hice** (una fila por serie) y **cómo lo escribo** (un parser que entiende esa
+notación rápida).
+
+## Stack
+
+| Parte | Tecnología |
+|---|---|
+| API | Java 21, Spring Boot 4, Spring Data JPA, JdbcClient |
+| Base de datos | PostgreSQL 17, migraciones con Flyway, `pg_trgm` + `unaccent` |
+| Tests | JUnit 5, Testcontainers (PostgreSQL real), MockMvc |
+| Frontend (próximo) | PWA instalable con registro offline |
+
+## Arrancar en local
+
+Requisitos: JDK 21 y Docker.
+
+```bash
+docker compose up -d                      # PostgreSQL en localhost:5432
+cd backend
+./mvnw spring-boot:run                    # tus datos (usuario propietario)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # 12 semanas de datos ficticios
+./mvnw verify                             # tests (levanta su propio PostgreSQL)
+```
+
+Variables de entorno: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_OWNER_ID`,
+`APP_OWNER_EMAIL`, `APP_OWNER_NAME`.
+
+## API
+
+| Método | Ruta | Para qué |
+|---|---|---|
+| GET | `/api/exercises?q=press plano` | Autocompletado (exacto por alias, si no difuso). Sin `q`: recientes |
+| POST | `/api/exercises/{id}/aliases` | Confirmar que un texto es ese ejercicio: se aprende el alias |
+| POST | `/api/quick-log/parse` | Texto rápido → series + ejercicio sugerido |
+| PUT | `/api/sessions/{id}` | Guardar la sesión completa (idempotente, apto para cola offline) |
+| GET | `/api/sessions`, `/api/sessions/{id}` | Historial |
+| GET | `/api/sessions/repeat?label=Empuje` | Borrador con los ejercicios y pesos de la última sesión |
+| GET | `/api/metrics/progression/{exerciseId}` | Mejor 1RM estimado, serie top y volumen por sesión |
+| GET | `/api/metrics/weekly-volume?weeks=8` | Series efectivas por músculo y semana |
+
+### Notación rápida
+
+```
+Press Plano Libre 40-10/50-8/45-8     peso-reps; separadores / ; | o espacio
+press banca 60x8 r2 / 62,5x6 rir1     "x" también vale, coma decimal, RIR
+sentadilla c40-10 100-5x3             c = calentamiento; x3 = 3 series iguales
+remo barra 3x10@60                    series x reps @ peso
+dominadas 10/8/7                      sólo reps = peso corporal
+dominadas +10-6                       lastre
+curl z 30-10 rpe8                     RPE 8 = RIR 2
+```
+
+Lo que no entiende lo devuelve como aviso en vez de descartarlo.
+
+## Modelo de datos
+
+Diagrama y decisiones de diseño en [docs/modelo-datos.md](docs/modelo-datos.md).
+Migraciones en [`backend/src/main/resources/db/migration`](backend/src/main/resources/db/migration):
+
+1. `V1__esquema_inicial.sql`: tablas, restricciones y normalización.
+2. `V2__catalogo_ejercicios.sql`: 16 músculos, 65 ejercicios y ~250 alias en español.
+3. `V3__vistas_metricas.sql`: 1RM estimado, progresión y volumen semanal por músculo.
+
+## Privacidad
+
+Los datos reales no van en el repositorio: el usuario propietario se crea a
+partir de variables de entorno y la demo pública usa sólo el perfil `demo`
+con datos ficticios.
+
+## Hoja de ruta
+
+- [x] Modelo de datos, catálogo y API del MVP
+- [ ] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
+- [ ] Importar las notas antiguas del bloc de notas (Python)
+- [ ] Sugerencias de carga (doble progresión), objetivos de volumen por músculo
+- [ ] Check-in diario y medidas corporales en la PWA
+- [ ] Calendario (iCal): horas de estudio, exámenes, días cargados
+- [ ] Login y despliegue con demo pública
