@@ -61,6 +61,7 @@ export function Progress({ app }) {
   const delta = first && last ? last.value - first.value : 0;
 
   if (!selected) {
+    if (app.loading) return <p class="empty">Cargando tus sesiones…</p>;
     return <p class="empty">Cuando apuntes tu primera sesión, aquí verás cómo progresa cada ejercicio.</p>;
   }
 

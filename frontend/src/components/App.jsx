@@ -15,10 +15,11 @@ function currentTab() {
   return TABS.some((t) => t.id === id) ? id : 'entreno';
 }
 
-function SyncBadge({ online, sync }) {
+function SyncBadge({ online, sync, loading }) {
   if (sync.failed.length) return <span class="badge badge-error">⚠ {sync.failed.length} con error</span>;
   if (!online) return <span class="badge badge-offline">Sin conexión{sync.pending ? ` · ${sync.pending} pendientes` : ''}</span>;
   if (sync.pending) return <span class="badge badge-pending">Sincronizando {sync.pending}…</span>;
+  if (loading) return <span class="badge badge-pending">Cargando…</span>;
   return <span class="badge badge-ok">✓ Guardado</span>;
 }
 
@@ -36,7 +37,7 @@ export function App({ auth }) {
     <div class="app">
       <header class="topbar">
         <h1>gymApp{auth?.user?.demo && <span class="tag tag-demo">demo</span>}</h1>
-        <SyncBadge online={app.online} sync={app.sync} />
+        <SyncBadge online={app.online} sync={app.sync} loading={app.loading} />
       </header>
       <main>
         {tab === 'entreno' && <Workout app={app} />}
