@@ -33,36 +33,61 @@ de ellas nunca se suben al repositorio. Para probar sin datos reales está
 
 ### Qué entiende
 
+Estructura de la nota:
+
 | En las notas | Se interpreta como |
 |---|---|
-| `12/09/2023`, `12-09-23`, `2023-09-12`, `12/9`, `Lunes 12/9`, `2 de octubre`, `5 oct` | Cabecera de fecha: empieza una sesión |
-| `14/9 Espalda` o `Espalda` en la línea siguiente | Etiqueta de la sesión |
-| `Press Plano Libre 40-10/50-8/45-8` | Ejercicio con sus series (misma notación que la app) |
+| `# Empuje` (título de la nota) | Rutina: etiqueta de todas sus sesiones |
+| `12/09/2023`, `12/9`, `Lunes 12/9`, `2 de octubre`, `5 oct`, `Pierna B 8 diciembre` | Fecha: empieza una sesión |
+| `10 noviembre multi 10/20/40-8` | Fecha y primer ejercicio en la misma línea |
+| `14/9 Espalda`, `Calentamiento`, `(vuelta de vacaciones)` | Etiqueta o notas de la sesión |
 | `Press militar` y debajo `30-8/32,5-6` | Nombre y series en dos líneas |
 | `65-6/65-5` debajo de un ejercicio | Más series del ejercicio anterior |
+| Bloque tras una línea en blanco que no empieza con fecha | No se mezcla con la sesión anterior: aviso |
 | `2023-03-12 pierna.txt` sin cabeceras | La fecha sale del nombre del fichero |
 
-Las fechas sin año toman el último año visto (o `--anio 2022`) y cambian de año
+Series ([`dialecto.py`](gymimport/dialecto.py)), además de toda la notación de la app:
+
+| En las notas | Se interpreta como |
+|---|---|
+| `Multi 0/10/20/40-8/40-6` | Números sueltos antes de la primera serie: calentamiento (sin reps, no se importa) |
+| `Dominadas 10/8/7` | Sólo números: repeticiones con peso corporal, como en la app |
+| `32’5-6`, `32'5-6`, `32,5-6` | Coma o apóstrofo decimal |
+| `80-9’5` | Media repetición: cuentan 9 completas |
+| `50-12-2p`, `-3a`, `-2ay`, `-4ayuda`, `50-12p` | Parciales y ayudas: no cambian las repeticiones, quedan en `raw_input` |
+| `40-9d25-8d`, `60-8-45-7-30-7` | Drop set: series de tipo `dropset` |
+| `60-10(me dolía el codo)` | Comentario: va a las notas del ejercicio |
+| `50-` | Serie sin repeticiones apuntadas: no se importa, se cuenta |
+| `Katana20-10`, `20–9`, `20~9` | Nombre pegado, guiones raros |
+| `Tríceps V Bi serie laterales 65-10 10-12/65-8 10-10` | Superserie: dos ejercicios |
+
+Las fechas sin año toman el último año visto (o `--anio 2025`) y cambian de año
 al pasar de diciembre a enero. Se pueden pasar varios ficheros o una carpeta
-con `.txt` (una nota por fichero). Lo que no se entiende no se descarta en
+con `.txt`/`.md` (una nota por fichero). Lo que no se entiende no se descarta en
 silencio: aparece en la sección de avisos del informe con su fichero y línea.
 
 ### Asignar los nombres (una sola vez)
 
 `nombres.csv` tiene una fila por cada forma distinta de escribir un
-ejercicio, con las que más se repiten y las pendientes arriba:
+ejercicio **dentro de cada rutina**, con las pendientes y las que más se
+repiten arriba:
 
-| texto | veces | sugerencia | similitud | ejercicio |
-|---|---:|---|---:|---|
-| ext triceps polea | 41 | Extensión de tríceps en polea | 0.78 | `ok` |
-| press plano libre | 120 | Press banca con barra | 1.00 | Press banca con barra |
-| abs bici | 3 | | | `ignorar` |
+| rutina | texto | veces | sugerencia | similitud | ejercicio |
+|---|---|---:|---|---:|---|
+| Empuje | ext triceps polea | 41 | Extensión de tríceps en polea | 0.78 | `ok` |
+| Empuje | multi | 30 | Press banca en multipower | 0.50 | Press banca en multipower |
+| Hombro | multi | 12 | Press banca en multipower | 0.50 | Press militar en multipower |
+| Pierna | abs bici | 3 | | | `ignorar` |
+
+La rutina importa porque el mismo mote puede ser otro ejercicio en otro día
+("multi" es press banca el día de empuje y press militar el de hombro).
 
 En `ejercicio` vale el nombre del catálogo o cualquiera de sus alias, `ok`
 para aceptar la sugerencia o `ignorar`. Las coincidencias exactas con un alias
 ya vienen rellenas. Al cargar, los nombres que asignaste a mano se guardan
 también como alias aprendidos, así la app los reconoce cuando escribas igual
-que antes.
+que antes. Si un mote significa cosas distintas según la rutina, no se
+aprende: sería ambiguo.
 
 ## Cómo funciona
 
@@ -80,26 +105,34 @@ notas.txt ─► notes (fechas + notation) ─► sesiones.json
 | `notation.py` | Port del `NotationParser.java` del backend, regla a regla |
 | `dates.py` | Detecta cabeceras de fecha sin confundirlas con series (`10/8/7`, `60-8`) |
 | `notes.py` | Recorre las notas y arma sesiones, ejercicios y avisos |
-| `catalog.py` | Lee el catálogo de la migración SQL y busca como el backend |
+| `dialecto.py` | Notación libre de las notas (calentamientos, parciales, drop sets...) sobre la de la app |
+| `catalog.py` | Lee el catálogo de las migraciones SQL y busca como el backend |
 | `mapping.py` | `nombres.csv`: sugerencias y decisiones del usuario |
 | `loader.py` | Construye las peticiones y las envía a la API |
 
 Decisiones:
 
-- **Misma gramática que la app.** Las notas antiguas y lo que escribas a
-  diario se interpretan igual. `tests/test_paridad_java.py` compila el
-  `NotationParser.java` real y compara las dos implementaciones con más de
-  3.000 líneas generadas al azar.
+- **Misma gramática que la app, más un dialecto encima.** `notation.py` es un
+  port exacto de `NotationParser.java`: `tests/test_paridad_java.py` compila el
+  parser real y compara las dos implementaciones con más de 3.000 líneas
+  generadas al azar. Lo que sólo aparece en las notas antiguas (calentamientos
+  sueltos, parciales, drop sets) vive aparte en `dialecto.py`, así la app no
+  hereda ambigüedades que no necesita.
 - **Misma búsqueda que el backend.** `normalizar()` replica `gym_normalize()` y
   `similitud()` replica `similarity()` de pg_trgm (mismo umbral de 0,3), así que
   las sugerencias del importador coinciden con las del autocompletado.
-- **Catálogo leído de la migración.** El análisis funciona sin el backend
-  arrancado y no hay una segunda lista de ejercicios que mantener.
+- **Catálogo leído de las migraciones.** `V4__catalogo_ampliado.sql` añade lo
+  que faltaba al probar con notas reales (laterales en máquina, katana,
+  bayesiano, pendular...). Sólo vocabulario genérico: los motes personales
+  se asignan en `nombres.csv` y se guardan como alias del usuario.
+  El importador funciona sin el backend arrancado y no hay una segunda lista
+  de ejercicios que mantener. Un test comprueba que ningún alias apunta a
+  dos ejercicios (la migración fallaría por el índice único).
 - **El humano decide lo dudoso.** Sólo se asignan solos los nombres que
   coinciden exactamente con un alias. Una similitud alta no basta: "press
   inclinado" y "press banca" se parecen mucho y no son el mismo ejercicio.
 - **Importación idempotente.** Los ids de sesión, ejercicio y serie son UUID v5
-  derivados de la fecha, y la API guarda con `PUT`. Puedes corregir las notas
+  derivados de la fecha y la rutina, y la API guarda con `PUT`. Puedes corregir las notas
   y volver a cargar: se sustituyen las sesiones de esos días, no se duplican.
 - **Límites del backend comprobados antes de enviar** (40 ejercicios por
   sesión, 30 series por ejercicio, peso ≤ 1000 kg, RIR ≤ 10), con aviso.

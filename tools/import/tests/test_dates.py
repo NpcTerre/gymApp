@@ -19,6 +19,12 @@ from gymimport.dates import Cabecera
     ("5 oct", Cabecera(5, 10, None, None)),
     ("12 sept. 23", Cabecera(12, 9, 2023, None)),
     ("--- 12/03/2023 Empuje ---", Cabecera(12, 3, 2023, "Empuje")),
+    ("12/3 press banca 60-8", Cabecera(12, 3, None, "press banca 60-8")),   # fecha + ejercicio
+    ("19 septiembre (sesión corta, me salté el 17)", Cabecera(19, 9, None, "(sesión corta, me salté el 17)")),
+    ("7 noviembre )", Cabecera(7, 11, None, None)),
+    ("14 tarde octubre", Cabecera(14, 10, None, None)),                      # palabra de relleno
+    ("Pierna B 8 diciembre", Cabecera(8, 12, None, None, "Pierna B")),
+    ("Otro gimnasio 30 octubre", Cabecera(30, 10, None, None, "Otro gimnasio")),
 ])
 def test_reconoce_cabeceras(linea, esperado):
     assert dates.detectar(linea) == esperado
@@ -32,8 +38,11 @@ def test_reconoce_cabeceras(linea, esperado):
     "40/10",             # día imposible
     "12/13",             # mes imposible
     "Press plano libre 40-10/50-8",
-    "12/3 press banca 60-8",  # tras la fecha hay series: no es cabecera
+    "10/8 9",            # tras la "fecha" viene otro número: son repeticiones
     "Pecho",
+    "Gemelo prensa 120/200-9",
+    "Plancha 1 minuto dos series",
+    "Fui a otro gimnasio el sábado",
 ])
 def test_no_confunde_series_con_fechas(linea):
     assert dates.detectar(linea) is None

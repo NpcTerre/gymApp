@@ -21,8 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     comun = argparse.ArgumentParser(add_help=False)
     comun.add_argument("--salida", type=Path, default=SALIDA_POR_DEFECTO,
                    help="carpeta de trabajo (por defecto datos-privados/importacion, ignorada por git)")
-    comun.add_argument("--catalogo", type=Path, default=catalog.MIGRACION_CATALOGO,
-                   help="migración SQL con el catálogo de ejercicios")
+    comun.add_argument("--catalogo", type=Path, default=catalog.MIGRACIONES,
+                   help="carpeta (o fichero) de migraciones SQL con el catálogo de ejercicios")
     p = argparse.ArgumentParser(prog="gymimport", description="Importa las notas antiguas del gimnasio a gymApp.")
     sub = p.add_subparsers(dest="comando", required=True)
 

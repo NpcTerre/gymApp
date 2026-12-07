@@ -22,8 +22,11 @@ def a_dict(s: Sesion) -> dict:
         "etiqueta": s.etiqueta,
         "origen": s.origen,
         "anio_deducido": s.anio_deducido,
+        "rutina": s.rutina,
+        "notas": s.notas,
         "ejercicios": [{
             "texto": e.texto, "raw": e.raw, "origen": e.origen,
+            "calentamientos": e.calentamientos, "incompletas": e.incompletas, "comentarios": e.comentarios,
             "series": [{"peso_kg": _num(p.weight_kg), "reps": p.reps, "rir": _num(p.rir),
                         "tipo": p.type, "raw": p.raw} for p in e.series],
         } for e in s.ejercicios],
@@ -33,11 +36,12 @@ def a_dict(s: Sesion) -> dict:
 def de_dict(d: dict) -> Sesion:
     return Sesion(
         fecha=date.fromisoformat(d["fecha"]), etiqueta=d.get("etiqueta"), origen=d.get("origen", ""),
-        anio_deducido=d.get("anio_deducido", False),
+        anio_deducido=d.get("anio_deducido", False), rutina=d.get("rutina"), notas=d.get("notas", []),
         ejercicios=[EjercicioLeido(e["texto"], e["raw"], e.get("origen", ""), [
             ParsedSet(Decimal(p["peso_kg"]), int(p["reps"]),
                       None if p.get("rir") is None else Decimal(p["rir"]), p["tipo"], p.get("raw", ""))
-            for p in e["series"]]) for e in d["ejercicios"]])
+            for p in e["series"]], e.get("calentamientos", 0), e.get("incompletas", 0), e.get("comentarios", []))
+            for e in d["ejercicios"]])
 
 
 def guardar(sesiones: list[Sesion], ruta: Path) -> None:

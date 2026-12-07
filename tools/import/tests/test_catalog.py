@@ -44,3 +44,14 @@ def test_busqueda_difusa_tolera_erratas(cat):
 
 def test_sin_parecido_no_sugiere_nada(cat):
     assert cat.buscar("abs bici") == []
+
+
+def test_ningun_alias_apunta_a_dos_ejercicios(cat):
+    # En PostgreSQL lo garantiza ux_alias_owner_norm: si esto falla, la migración también fallaría.
+    assert cat.alias_repetidos() == {}
+
+
+def test_lee_las_migraciones_en_orden(cat):
+    assert cat.exacto("katana").nombre == "Extensión de tríceps katana en polea"      # V4: ejercicio nuevo
+    assert cat.exacto("posterior máquina").nombre == "Contractora inversa"           # V4: alias nuevo
+    assert cat.exacto("pec deck inverso").nombre == "Contractora inversa"            # V2 se conserva

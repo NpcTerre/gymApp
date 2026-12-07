@@ -37,10 +37,10 @@ def generar(lectura: Lectura, filas: list[Fila], decisiones: dict[str, Decision]
             "Escribe en la columna `ejercicio` de `nombres.csv` el ejercicio del catálogo, "
             "`ok` para aceptar la sugerencia o `ignorar`. Después vuelve a ejecutar `analizar`.",
             "",
-            "| Texto en las notas | Veces | Sugerencia | Similitud | Otras |",
-            "|---|---:|---|---:|---|",
+            "| Rutina | Texto en las notas | Veces | Sugerencia | Similitud | Otras |",
+            "|---|---|---:|---|---:|---|",
         ]
-        out += [f"| {_md(f.texto)} | {f.veces} | {_md(f.sugerencia) or '—'} | {f.similitud or '—'} | "
+        out += [f"| {_md(f.rutina) or '—'} | {_md(f.texto)} | {f.veces} | {_md(f.sugerencia) or '—'} | {f.similitud or '—'} | "
                 f"{_md(f.otras) or '—'} |" for f in pendientes]
         out.append("")
     if deducidas:

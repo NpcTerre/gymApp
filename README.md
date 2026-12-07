@@ -87,6 +87,7 @@ Migraciones en [`backend/src/main/resources/db/migration`](backend/src/main/reso
 1. `V1__esquema_inicial.sql`: tablas, restricciones y normalización.
 2. `V2__catalogo_ejercicios.sql`: 16 músculos, 65 ejercicios y ~250 alias en español.
 3. `V3__vistas_metricas.sql`: 1RM estimado, progresión y volumen semanal por músculo.
+4. `V4__catalogo_ampliado.sql`: 14 ejercicios de máquina y polea y ~60 alias más, sacados de importar notas reales.
 
 ## Privacidad
 

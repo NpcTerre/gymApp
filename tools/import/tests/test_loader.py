@@ -127,3 +127,24 @@ def test_cliente_http(backend):
         ("POST", "/api/exercises/1/aliases", {"alias": "pres banca"}),
         ("PUT", "/api/sessions/abc", {"id": "abc", "exercises": []}),
     ]
+
+
+def test_mismo_mote_en_dos_rutinas(cat):
+    texto = "# Empuje\n1/2/2024\nMulti 0/20/40-8\nUni 25-10\n# Hombro\n2/2/2024\nMulti 0/20/30-8\nUni 20-10\n"
+    sesiones = notes.leer_texto(texto).sesiones
+    filas = mapping.construir(sesiones, cat)
+    assert sorted((f.rutina, f.texto) for f in filas) == [
+        ("Empuje", "multi"), ("Empuje", "uni"), ("Hombro", "multi"), ("Hombro", "uni")]
+    elegido = {("Empuje", "multi"): "Press banca en multipower", ("Hombro", "multi"): "Press militar en multipower",
+               ("Empuje", "uni"): "Extensión de tríceps en polea", ("Hombro", "uni"): "Extensión de tríceps en polea"}
+    for f in filas:
+        f.ejercicio = elegido[(f.rutina, f.texto)]
+    decisiones, _ = mapping.decisiones(filas, cat)
+    ids = {e.nombre: i for i, e in enumerate(cat.ejercicios, start=1)}
+    plan = loader.planificar(sesiones, filas, decisiones, cat, ids, time(19, 0), MADRID)
+
+    ejercicio = {s["label"]: s["exercises"][0]["exerciseId"] for s in plan.sesiones}
+    assert ejercicio == {"Empuje": ids["Press banca en multipower"], "Hombro": ids["Press militar en multipower"]}
+    # "multi" es ambiguo: no se aprende como alias. "uni" significa lo mismo en las dos: sí.
+    assert plan.alias == [("uni", "Extensión de tríceps en polea")]
+    assert plan.sesiones[0]["id"] != str(loader.id_sesion(date(2024, 2, 1)))  # el id incluye la rutina

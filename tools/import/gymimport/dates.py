@@ -5,12 +5,17 @@ Se reconocen al principio de la línea, opcionalmente tras el día de la semana:
     12/03/2023    12-03-23    12.3.2023    12/3          2023-03-12
     Lunes 12/3    lunes, 12 de marzo    12 marzo 2023    12 mar 23
     --- 12/03/2023 Pecho y tríceps ---  (lo que sigue a la fecha es la etiqueta)
+    Pierna anterior 8 diciembre         (hasta 3 palabras antes, con el mes escrito entero)
+    14 horas octubre                    (una palabra de relleno entre día y mes)
 
 Para no confundir una fecha con series ("dominadas 10/8/7", "60-8"):
-  * la fecha tiene que ir al principio de la línea;
+  * la fecha tiene que ir al principio de la línea (salvo el caso del mes
+    escrito entero);
   * con guion ("12-3") sólo se acepta si lleva año, porque "12-3" también
     es "12 kg x 3 reps";
-  * si lo que sigue a la fecha contiene series, no es una cabecera.
+  * lo que sigue a la fecha no puede empezar por un número.
+Lo que sigue a la fecha puede ser una etiqueta o un ejercicio completo
+("19 noviembre abd 45/70/95-7"): eso lo decide quien lee las notas.
 """
 
 from __future__ import annotations
@@ -19,8 +24,6 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
-
-from . import notation
 
 MESES = {
     "enero": 1, "ene": 1, "febrero": 2, "feb": 2, "marzo": 3, "mar": 3,
@@ -38,6 +41,10 @@ _NUMERICA = re.compile(
     rf"^(?P<d>\d{{1,2}})(?P<sep>[/.\-])(?P<m>\d{{1,2}})(?:(?P=sep)(?P<y>\d{{4}}|\d{{2}}))?{_FIN}")
 _TEXTO = re.compile(
     rf"^(?P<d>\d{{1,2}})\s*(?:de\s+)?(?P<mes>{_MES})\.?(?:,?\s*(?:de(?:l)?\s+)?(?P<y>\d{{4}}|\d{{2}}))?{_FIN}")
+_MESES_ENTEROS = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre"
+_CON_PREFIJO = re.compile(
+    rf"^(?P<pre>(?:[a-z]+\s+){{0,3}}?)(?P<d>\d{{1,2}})\s+(?:[a-z]+\s+)?(?P<mes>{_MESES_ENTEROS})"
+    rf"(?:,?\s*(?:de(?:l)?\s+)?(?P<y>\d{{4}}))?{_FIN}")
 _PREFIJO = re.compile(rf"^[^\w]*(?:{_DIAS}[\s,]*)?")
 _SOBRANTE = re.compile(r"^[\s:,.\-–—)\]]+|[\s:,.\-–—(\[*=#]+$")
 
@@ -48,6 +55,7 @@ class Cabecera:
     mes: int
     anio: int | None
     etiqueta: str | None
+    prefijo: str | None = None  # texto antes de la fecha: "Pierna anterior 8 diciembre"
 
 
 def sin_tildes(texto: str) -> str:
@@ -62,8 +70,9 @@ def detectar(linea: str) -> Cabecera | None:
     inicio = prefijo.end() if prefijo else 0
     resto_texto = texto[inicio:]
 
-    for patron in (_ISO, _NUMERICA, _TEXTO):
-        m = patron.match(resto_texto)
+    candidatos = [(p, p.match(resto_texto), inicio) for p in (_ISO, _NUMERICA, _TEXTO)]
+    candidatos.append((_CON_PREFIJO, _CON_PREFIJO.match(texto), 0))
+    for patron, m, inicio in candidatos:
         if not m:
             continue
         grupos = m.groupdict()
@@ -77,9 +86,12 @@ def detectar(linea: str) -> Cabecera | None:
         # El texto original (con tildes y mayúsculas) tiene la misma longitud
         # salvo caracteres compuestos; se corta por la parte normalizada.
         resto = _SOBRANTE.sub("", _cortar(original, inicio + m.end()))
-        if resto and notation.parse(resto).sets:
+        if resto[:1].isdigit():
             return None
-        return Cabecera(dia, mes, anio, resto or None)
+        prefijo = None
+        if patron is _CON_PREFIJO and m["pre"].strip():
+            prefijo = _SOBRANTE.sub("", original[:len(m["pre"])]) or None
+        return Cabecera(dia, mes, anio, resto or None, prefijo)
     return None
 
 

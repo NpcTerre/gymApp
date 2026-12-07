@@ -53,10 +53,11 @@ Me dolía el hombro
 Remo 50-10
 """)
     motivos = [a.motivo for a in r.avisos]
-    assert "Ejercicio antes de cualquier fecha: no se importa" in motivos
-    assert 'No entiendo "sesenta"' in motivos
+    assert "Sin fecha: no se importa" in motivos
     assert "Línea sin series: no se importa" in motivos
-    assert [e.texto for e in r.sesiones[0].ejercicios] == ["press banca", "remo"]
+    banca, remo = r.sesiones[0].ejercicios
+    assert (banca.texto, banca.comentarios) == ("press banca", ["sesenta"])  # texto suelto -> comentario
+    assert remo.texto == "remo"
 
 
 def test_fecha_sin_anio_usa_el_parametro():
@@ -81,3 +82,46 @@ def test_fecha_en_el_nombre_del_fichero(tmp_path):
     (tmp_path / "otra.txt").write_text("13/03/2023\nPrensa 200-10\n", encoding="utf-8")
     r = notes.leer_rutas([tmp_path])
     assert [(s.fecha, s.etiqueta) for s in r.sesiones] == [(date(2023, 3, 12), "pierna"), (date(2023, 3, 13), None)]
+
+
+EJEMPLO_MD = __import__("pathlib").Path(__file__).resolve().parents[1] / "ejemplos" / "rutina_empuje_ficticia.md"
+
+
+def test_nota_del_movil_por_rutina():
+    r = notes.leer_rutas([EJEMPLO_MD], anio=2025)
+    assert [(s.fecha, s.rutina) for s in r.sesiones] == [
+        (date(2025, 11, 3), "Empuje"), (date(2025, 11, 10), "Empuje"),
+        (date(2025, 12, 29), "Empuje"), (date(2026, 1, 8), "Empuje")]       # pasa de año solo
+    primera = r.sesiones[0]
+    assert primera.etiqueta == "Empuje"
+    assert "Calentamiento" in primera.notas
+    assert [e.texto for e in primera.ejercicios] == ["multi", "aperturas", "laterales máquina", "tríceps v"]
+    assert primera.ejercicios[0].calentamientos == 3
+    assert primera.ejercicios[3].incompletas == 1 and primera.ejercicios[3].comentarios == ["codo raro"]
+
+
+def test_fecha_y_ejercicio_en_la_misma_linea():
+    r = notes.leer_rutas([EJEMPLO_MD], anio=2025)
+    s = r.sesiones[1]
+    assert [e.texto for e in s.ejercicios] == ["multi", "aperturas", "pecho bajo", "por encima"]
+    assert len(s.ejercicios[3].series) == 3   # nombre y series en dos líneas
+
+
+def test_bloque_sin_fecha_no_se_mezcla_con_la_sesion_anterior():
+    r = notes.leer_rutas([EJEMPLO_MD], anio=2025)
+    diciembre = r.sesiones[2]
+    assert [e.texto for e in diciembre.ejercicios] == ["multi", "katana"]
+    sin_fecha = [a.texto for a in r.avisos if a.motivo == "Sin fecha: no se importa"]
+    assert sin_fecha == ["Gimnasio de vacaciones el jueves", "Pecho", "Multi 0/20/40-8", "Aperturas 55-10"]
+
+
+def test_superserie_y_notas_de_la_fecha():
+    r = notes.leer_rutas([EJEMPLO_MD], anio=2025)
+    enero = r.sesiones[3]
+    assert enero.notas == ["vuelta de vacaciones"]
+    assert [e.texto for e in enero.ejercicios] == ["multi inclinado", "tríceps v", "laterales"]
+
+
+def test_la_misma_fecha_en_dos_rutinas_son_dos_sesiones():
+    r = leer("# Pierna\n1/2/2024\nPrensa 200-10\n# Torso\n1/2/2024\nRemo barra 60-8\n")
+    assert [(s.rutina, s.ejercicios[0].texto) for s in r.sesiones] == [("Pierna", "prensa"), ("Torso", "remo barra")]

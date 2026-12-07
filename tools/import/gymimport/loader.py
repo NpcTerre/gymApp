@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from .catalog import Catalogo, Ejercicio, normalizar
-from .mapping import Decision, Fila, Ignorado
+from .mapping import Decision, Fila, Ignorado, clave
 from .notes import Sesion
 
 ESPACIO_IDS = uuid.UUID("6a1d0c2e-3f4b-5a6c-8d7e-9f0a1b2c3d4e")
@@ -78,8 +78,10 @@ class Plan:
         return sum(len(e["sets"]) for s in self.sesiones for e in s["exercises"])
 
 
-def id_sesion(fecha: date) -> uuid.UUID:
-    return uuid.uuid5(ESPACIO_IDS, f"sesion:{fecha.isoformat()}")
+def id_sesion(fecha: date, rutina: str | None = None) -> uuid.UUID:
+    """Mismo día y misma rutina -> mismo id, en cada importación."""
+    clave = f"sesion:{fecha.isoformat()}" + (f":{normalizar(rutina)}" if rutina else "")
+    return uuid.uuid5(ESPACIO_IDS, clave)
 
 
 def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, Decision],
@@ -89,16 +91,26 @@ def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, 
     ``ids`` traduce el nombre canónico del ejercicio a su id en la base de datos.
     """
     plan = Plan()
+    # Un nombre asignado a mano se aprende como alias sólo si significa lo
+    # mismo en todas las rutinas; si no, sería ambiguo al escribir en la app.
+    por_texto: dict[str, set] = {}
     for fila in filas:
-        d = decisiones.get(fila.clave)
-        if isinstance(d, Ejercicio) and catalogo.exacto(fila.texto) != d:
+        por_texto.setdefault(normalizar(fila.texto), set()).add(decisiones.get(fila.clave))
+    vistos = set()
+    for fila in filas:
+        norm = normalizar(fila.texto)
+        destinos = por_texto[norm]
+        d = next(iter(destinos))
+        if (norm not in vistos and len(destinos) == 1 and isinstance(d, Ejercicio)
+                and catalogo.exacto(fila.texto) != d):
             plan.alias.append((fila.texto[:80], d.nombre))
+        vistos.add(norm)
 
     for s in sesiones:
-        sid = id_sesion(s.fecha)
+        sid = id_sesion(s.fecha, s.rutina)
         ejercicios = []
         for e in s.ejercicios:
-            d = decisiones.get(normalizar(e.texto))
+            d = decisiones.get(clave(s.rutina, e.texto))
             if isinstance(d, Ignorado):
                 plan.ignorados += 1
                 continue
@@ -123,7 +135,7 @@ def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, 
             "startedAt": inicio.isoformat().replace("+00:00", "Z"),
             "endedAt": None,
             "sessionRpe": None,
-            "notes": f"Importada de las notas antiguas ({s.origen})"[:2000],
+            "notes": " · ".join([f"Importada de las notas antiguas ({s.origen})", *s.notas])[:2000],
             "exercises": [],
         }
         for pos, (e, ejercicio_id) in enumerate(ejercicios):
@@ -147,7 +159,7 @@ def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, 
                 "id": str(eid),
                 "exerciseId": ejercicio_id,
                 "exerciseName": None,
-                "notes": e.raw[:500],
+                "notes": _notas_ejercicio(e)[:500],
                 "sets": [{
                     "id": str(uuid.uuid5(eid, f"serie:{i}")),
                     "setType": p.type,
@@ -161,6 +173,15 @@ def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, 
         if dto["exercises"]:
             plan.sesiones.append(dto)
     return plan
+
+
+def _notas_ejercicio(e) -> str:
+    partes = [e.raw, *e.comentarios]
+    if e.calentamientos:
+        partes.append(f"{e.calentamientos} series de calentamiento sin repeticiones apuntadas")
+    if e.incompletas:
+        partes.append(f"{e.incompletas} series sin repeticiones apuntadas")
+    return " · ".join(partes)
 
 
 def resolver_ids(api: Api, nombres: set[str]) -> tuple[dict[str, int], list[str]]:

@@ -7,8 +7,9 @@
 * ``Catalogo.buscar`` sigue la misma estrategia que ``ExerciseSearchService``:
   primero coincidencia exacta de alias, si no similitud >= 0,3.
 
-El catálogo se lee de la migración ``V2__catalogo_ejercicios.sql``, así el
-importador funciona sin el backend arrancado y siempre usa los mismos alias.
+El catálogo se lee de las migraciones de Flyway (``seed_exercise`` y
+``add_aliases``), así el importador funciona sin el backend arrancado y
+siempre usa los mismos alias.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from .dates import sin_tildes
 
 MIN_SIMILITUD = 0.3
 RAIZ_REPO = Path(__file__).resolve().parents[3]
-MIGRACION_CATALOGO = RAIZ_REPO / "backend/src/main/resources/db/migration/V2__catalogo_ejercicios.sql"
+MIGRACIONES = RAIZ_REPO / "backend/src/main/resources/db/migration"
 
 
 def normalizar(texto: str) -> str:
@@ -74,6 +75,15 @@ class Catalogo:
                 self._por_alias.setdefault(normalizar(a), e)
         self._trigramas = [(e, a, trigramas(a)) for e in ejercicios for a in (e.nombre, *e.alias)]
 
+    def alias_repetidos(self) -> dict[str, set[str]]:
+        """Alias normalizados que apuntan a más de un ejercicio (en la base de
+        datos lo impide un índice único y la migración fallaría)."""
+        destinos: dict[str, set[str]] = {}
+        for e in self.ejercicios:
+            for a in (e.nombre, *e.alias):
+                destinos.setdefault(normalizar(a), set()).add(e.nombre)
+        return {a: n for a, n in destinos.items() if len(n) > 1}
+
     def exacto(self, texto: str) -> Ejercicio | None:
         return self._por_alias.get(normalizar(texto))
 
@@ -94,22 +104,39 @@ class Catalogo:
         return sorted(mejores.values(), key=lambda c: (-c.puntuacion, c.ejercicio.nombre))[:limite]
 
 
-_LLAMADA = re.compile(r"seed_exercise\((.*?)\);", re.S)
+_LLAMADA = re.compile(r"SELECT\s+pg_temp\.(seed_exercise|add_aliases)\((.*?)\);", re.S)
 _LITERAL = re.compile(r"'((?:[^']|'')*)'")
 
 
-def cargar_sql(ruta: Path = MIGRACION_CATALOGO) -> Catalogo:
-    """Lee las llamadas ``seed_exercise(nombre, material, patrón, carga,
-    unilateral, primario, secundarios, alias)`` de la migración."""
-    sql = Path(ruta).read_text(encoding="utf-8")
-    ejercicios = []
-    for llamada in _LLAMADA.finditer(sql):
-        literales = [s.replace("''", "'") for s in _LITERAL.findall(llamada.group(1))]
-        if len(literales) != 7:  # nombre, material, patrón, carga, primario, secundarios, alias
-            continue
-        nombre, material, _, _, primario, _, alias = literales
-        lista = tuple(a.strip().strip('"') for a in alias.strip("{}").split(",") if a.strip())
-        ejercicios.append(Ejercicio(nombre, material, primario, lista))
+def _array(literal: str) -> tuple[str, ...]:
+    return tuple(a.strip().strip('"') for a in literal.strip("{}").split(",") if a.strip())
+
+
+def _version(ruta: Path) -> tuple[int, ...]:
+    m = re.match(r"V(\d+(?:[._]\d+)*)__", ruta.name)
+    return tuple(int(x) for x in re.split(r"[._]", m.group(1))) if m else (0,)
+
+
+def cargar_sql(ruta: Path = MIGRACIONES) -> Catalogo:
+    """Lee el catálogo de las migraciones (una carpeta o un fichero), en orden
+    de versión: ``seed_exercise(nombre, material, patrón, carga, unilateral,
+    primario, secundarios, alias)`` crea un ejercicio y ``add_aliases(nombre,
+    alias)`` le añade alias."""
+    ruta = Path(ruta)
+    ficheros = sorted(ruta.glob("V*__*.sql"), key=_version) if ruta.is_dir() else [ruta]
+    ejercicios: dict[str, Ejercicio] = {}
+    for f in ficheros:
+        for funcion, args in _LLAMADA.findall(f.read_text(encoding="utf-8")):
+            literales = [s.replace("''", "'") for s in _LITERAL.findall(args)]
+            if funcion == "seed_exercise" and len(literales) == 7:
+                nombre, material, _, _, primario, _, alias = literales
+                ejercicios[nombre] = Ejercicio(nombre, material, primario, _array(alias))
+            elif funcion == "add_aliases" and len(literales) == 2:
+                nombre, alias = literales
+                if nombre not in ejercicios:
+                    raise ValueError(f"{f.name}: add_aliases de un ejercicio que no existe: {nombre}")
+                e = ejercicios[nombre]
+                ejercicios[nombre] = Ejercicio(e.nombre, e.material, e.musculo, e.alias + _array(alias))
     if not ejercicios:
         raise ValueError(f"No se ha encontrado ningún ejercicio en {ruta}")
-    return Catalogo(ejercicios)
+    return Catalogo(list(ejercicios.values()))

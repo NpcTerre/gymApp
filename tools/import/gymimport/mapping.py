@@ -9,6 +9,10 @@ español lo abra bien). En la columna ``ejercicio`` se pone:
   * ``ignorar`` para no importar esas líneas;
   * nada, si aún está pendiente.
 
+Cada fila es un nombre dentro de una rutina (el título de la nota): el mismo
+mote puede ser otro ejercicio en otra rutina ("multi" es press banca en
+multipower el día de empuje y press militar en multipower el de hombro).
+
 Al volver a analizar las notas, las decisiones ya tomadas se conservan: cada
 nombre se asigna una sola vez.
 """
@@ -24,7 +28,7 @@ from pathlib import Path
 from .catalog import Catalogo, Ejercicio, normalizar
 from .notes import Sesion
 
-COLUMNAS = ["texto", "veces", "primera_vez", "ultima_vez", "ejemplo",
+COLUMNAS = ["rutina", "texto", "veces", "primera_vez", "ultima_vez", "ejemplo",
             "sugerencia", "similitud", "otras", "ejercicio"]
 ACEPTAR = "ok"
 IGNORAR = "ignorar"
@@ -41,10 +45,15 @@ class Fila:
     similitud: str = ""
     otras: str = ""
     ejercicio: str = ""
+    rutina: str = ""
 
     @property
     def clave(self) -> str:
-        return normalizar(self.texto)
+        return clave(self.rutina, self.texto)
+
+
+def clave(rutina: str | None, texto: str) -> str:
+    return f"{normalizar(rutina or '')}|{normalizar(texto)}"
 
 
 @dataclass(frozen=True)
@@ -62,20 +71,22 @@ def construir(sesiones: list[Sesion], catalogo: Catalogo, anteriores: list[Fila]
     textos: dict[str, Counter[str]] = {}
     fechas: dict[str, list[date]] = {}
     ejemplos: dict[str, str] = {}
+    rutinas: dict[str, str] = {}
     for s in sesiones:
         for e in s.ejercicios:
-            clave = normalizar(e.texto)
-            textos.setdefault(clave, Counter())[e.texto] += 1
-            fechas.setdefault(clave, []).append(s.fecha)
-            ejemplos.setdefault(clave, e.raw)
+            k = clave(s.rutina, e.texto)
+            textos.setdefault(k, Counter())[e.texto] += 1
+            fechas.setdefault(k, []).append(s.fecha)
+            ejemplos.setdefault(k, e.raw)
+            rutinas[k] = s.rutina or ""
 
     decididas = {f.clave: f.ejercicio for f in (anteriores or []) if f.ejercicio.strip()}
     filas = []
-    for clave, contador in textos.items():
+    for k, contador in textos.items():
         texto = contador.most_common(1)[0][0]
         candidatos = catalogo.buscar(texto, limite=3)
-        fila = Fila(texto, sum(contador.values()), min(fechas[clave]).isoformat(),
-                    max(fechas[clave]).isoformat(), ejemplos[clave][:120])
+        fila = Fila(texto, sum(contador.values()), min(fechas[k]).isoformat(),
+                    max(fechas[k]).isoformat(), ejemplos[k][:120], rutina=rutinas[k])
         if candidatos:
             mejor = candidatos[0]
             fila.sugerencia = mejor.ejercicio.nombre
@@ -83,10 +94,10 @@ def construir(sesiones: list[Sesion], catalogo: Catalogo, anteriores: list[Fila]
             fila.otras = " | ".join(f"{c.ejercicio.nombre} ({c.puntuacion:.2f})" for c in candidatos[1:])
             if mejor.exacta:
                 fila.ejercicio = mejor.ejercicio.nombre
-        fila.ejercicio = decididas.get(clave, fila.ejercicio)
+        fila.ejercicio = decididas.get(k, fila.ejercicio)
         filas.append(fila)
     # Primero lo pendiente y lo más frecuente: es lo que más merece la pena revisar.
-    return sorted(filas, key=lambda f: (bool(f.ejercicio), -f.veces, f.texto))
+    return sorted(filas, key=lambda f: (bool(f.ejercicio), -f.veces, f.rutina, f.texto))
 
 
 def decidir(fila: Fila, catalogo: Catalogo) -> tuple[Decision, str | None]:
@@ -143,5 +154,5 @@ def leer(ruta: Path) -> list[Fila]:
                 primera_vez=r.get("primera_vez") or "", ultima_vez=r.get("ultima_vez") or "",
                 ejemplo=r.get("ejemplo") or "", sugerencia=r.get("sugerencia") or "",
                 similitud=r.get("similitud") or "", otras=r.get("otras") or "",
-                ejercicio=r.get("ejercicio") or ""))
+                ejercicio=r.get("ejercicio") or "", rutina=r.get("rutina") or ""))
         return filas
