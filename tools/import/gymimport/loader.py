@@ -102,6 +102,14 @@ class ApiHttp:
     def guardar_sesion(self, sesion: dict) -> None:
         self._peticion("PUT", f"/api/sessions/{sesion['id']}", sesion)
 
+    def listar_sesiones(self) -> list[dict]:
+        # Con from/to la API devuelve todas las del rango, sin límite.
+        q = urllib.parse.urlencode({"from": "2000-01-01T00:00:00Z", "to": "2100-01-01T00:00:00Z"})
+        return self._peticion("GET", f"/api/sessions?{q}") or []
+
+    def borrar_sesion(self, sesion_id: str) -> None:
+        self._peticion("DELETE", f"/api/sessions/{sesion_id}")
+
 
 @dataclass
 class Plan:
@@ -114,6 +122,20 @@ class Plan:
     @property
     def series(self) -> int:
         return sum(len(e["sets"]) for s in self.sesiones for e in s["exercises"])
+
+
+MARCA_IMPORTADA = "Importada de las notas antiguas"
+
+
+def es_importada(sesion: dict) -> bool:
+    """Una sesión la creó el importador si su id es un UUID v5 (la app usa v4
+    aleatorios) y sus notas empiezan por la marca que pone ``planificar``.
+    Las dos condiciones a la vez: nada apuntado desde la app puede cumplirlas."""
+    try:
+        version = uuid.UUID(str(sesion.get("id"))).version
+    except ValueError:
+        return False
+    return version == 5 and (sesion.get("notes") or "").startswith(MARCA_IMPORTADA)
 
 
 def id_sesion(fecha: date, rutina: str | None = None) -> uuid.UUID:
@@ -173,7 +195,7 @@ def planificar(sesiones: list[Sesion], filas: list[Fila], decisiones: dict[str, 
             "startedAt": inicio.isoformat().replace("+00:00", "Z"),
             "endedAt": None,
             "sessionRpe": None,
-            "notes": " · ".join([f"Importada de las notas antiguas ({s.origen})", *s.notas])[:2000],
+            "notes": " · ".join([f"{MARCA_IMPORTADA} ({s.origen})", *s.notas])[:2000],
             "exercises": [],
         }
         for pos, (e, ejercicio_id) in enumerate(ejercicios):
