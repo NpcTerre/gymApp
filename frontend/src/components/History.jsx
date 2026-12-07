@@ -19,7 +19,9 @@ export function History({ app, auth }) {
           <button type="button" onClick={app.dismissFailed}>Entendido</button>
         </section>
       )}
-      {!sessions.length && <p class="empty">Todavía no hay sesiones.</p>}
+      {!sessions.length && (app.loading
+        ? <p class="empty">Cargando tus sesiones… <br /><small>Si el servidor estaba dormido, puede tardar hasta un minuto.</small></p>
+        : <p class="empty">Todavía no hay sesiones.</p>)}
       <ul class="cards">
         {sessions.map((s) => (
           <li class="card" key={s.id}>
@@ -40,7 +42,9 @@ export function History({ app, auth }) {
           </li>
         ))}
       </ul>
-      <button type="button" class="link" onClick={app.refresh}>Actualizar</button>
+      <button type="button" class="link" onClick={app.refresh} disabled={app.loading}>
+        {app.loading ? 'Actualizando…' : 'Actualizar'}
+      </button>
       {auth && <Logout auth={auth} pending={app.sync.pending} />}
     </div>
   );

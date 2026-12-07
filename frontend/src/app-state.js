@@ -38,6 +38,8 @@ export function useAppState() {
   const [catalog, setCatalog] = usePersistentState('catalog', []);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [sync, setSync] = useState({ pending: 0, failed: [] });
+  // Pidiendo datos al servidor (en el plan gratuito puede tardar ~1 min si estaba dormido)
+  const [loading, setLoading] = useState(false);
 
   const outbox = useMemo(
     () => createOutbox({ send: sendOp, onChange: (s) => setSync(s) }),
@@ -49,8 +51,9 @@ export function useAppState() {
   historyRef.current = history;
 
   const refresh = useCallback(async () => {
-    await outbox.flush();
+    setLoading(true);
     try {
+      await outbox.flush();
       const [sessions, cat] = await Promise.all([
         apiGet(`/api/sessions?limit=${HISTORY_SIZE}`),
         apiGet('/api/exercises/catalog'),
@@ -60,6 +63,8 @@ export function useAppState() {
       setCatalog(cat);
     } catch {
       // sin conexión: seguimos con lo guardado
+    } finally {
+      setLoading(false);
     }
   }, [outbox]);
 
@@ -145,7 +150,7 @@ export function useAppState() {
 
   return {
     draft, setDraft, finishDraft, discardDraft,
-    history, catalog, online, sync, learnAlias, refresh,
+    history, catalog, online, sync, loading, learnAlias, refresh,
     dismissFailed: outbox.dismissFailed,
   };
 }
