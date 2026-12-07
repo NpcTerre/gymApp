@@ -1,12 +1,17 @@
 """Línea de comandos.
 
     python -m gymimport analizar NOTAS... [--salida DIR] [--anio 2023]
-    python -m gymimport cargar [--salida DIR] [--api URL] [--simular]
+    python -m gymimport cargar [--salida DIR] [--api URL] [--usuario U] [--simular]
+
+La contraseña se pide por teclado (no queda en el historial de la terminal) o
+se lee de la variable de entorno GYMAPP_CONTRASENA.
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import sys
 from datetime import time
 from pathlib import Path
@@ -31,7 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--anio", type=int, help="año para las fechas sin año antes de la primera que lo tenga")
 
     c = sub.add_parser("cargar", parents=[comun], help="envía las sesiones al backend")
-    c.add_argument("--api", default="http://localhost:8080", help="URL del backend")
+    c.add_argument("--api", default="http://localhost:8080", help="URL del backend (p. ej. https://gymapp-xxxx.onrender.com)")
+    c.add_argument("--usuario", default=os.environ.get("GYMAPP_USUARIO"),
+                   help="usuario de la app (o GYMAPP_USUARIO); la contraseña se pide o se lee de GYMAPP_CONTRASENA")
     c.add_argument("--simular", action="store_true", help="no llama al backend: escribe carga.json")
     c.add_argument("--parcial", action="store_true", help="carga aunque queden nombres pendientes (se omiten)")
     c.add_argument("--hora", default="19:00", help="hora local a la que se asume cada sesión (HH:MM)")
@@ -85,7 +92,14 @@ def cargar(args, cat: catalog.Catalogo) -> int:
     else:
         api = loader.ApiHttp(args.api)
         try:
+            usuario = args.usuario or input("Usuario: ").strip()
+            contrasena = os.environ.get("GYMAPP_CONTRASENA") or getpass.getpass("Contraseña: ")
+            print(f"Entrando en {args.api} (si el servidor estaba dormido puede tardar ~1 min)...")
+            api.entrar(usuario, contrasena)
             ids, faltan = loader.resolver_ids(api, nombres)
+        except loader.ErrorLogin as e:
+            print(f"No se ha podido entrar: {e}", file=sys.stderr)
+            return 1
         except OSError as e:
             print(f"No se puede conectar con {args.api}: {e}", file=sys.stderr)
             return 1

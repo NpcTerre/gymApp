@@ -1,0 +1,60 @@
+# Despliegue en Render (plan gratuito) desde este repositorio: Dashboard ->
+# New -> Blueprint -> elegir el repo. Pasos completos en docs/despliegue.md.
+#
+# Dos servicios con la misma imagen:
+#   gymapp       tu app, con tu base de datos de Neon y tu usuario
+#   gymapp-demo  demo pública para el portfolio, perfil "demo" (datos ficticios)
+# Los secretos (sync: false) se piden en el Dashboard al crear el Blueprint;
+# nunca van en el repositorio.
+services:
+  - type: web
+    name: gymapp
+    runtime: docker
+    plan: free
+    region: frankfurt          # cerca de Madrid y de la base de datos de Neon (eu-central-1)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/auth/info
+    autoDeployTrigger: checksPass  # sólo despliega si el CI de GitHub está en verde
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - tools/**
+        - "**/*.md"
+    envVars:
+      - key: DB_URL              # jdbc:postgresql://<host-de-neon>/<db>?sslmode=require
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_AUTH_USERNAME
+        sync: false
+      - key: APP_AUTH_PASSWORD_HASH  # hash BCrypt, ver docs/despliegue.md
+        sync: false
+      - key: APP_AUTH_JWT_SECRET
+        generateValue: true      # 256 bits aleatorios que genera Render
+      - key: APP_OWNER_NAME
+        value: Daniel
+
+  - type: web
+    name: gymapp-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/auth/info
+    autoDeployTrigger: checksPass
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - tools/**
+        - "**/*.md"
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      - key: DB_URL              # OTRA base de datos (proyecto de Neon aparte), sólo datos ficticios
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

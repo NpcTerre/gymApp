@@ -1,7 +1,8 @@
+import { useState } from 'preact/hooks';
 import { formatDay } from '../format.js';
 import { summarizeSets } from '../session.js';
 
-export function History({ app }) {
+export function History({ app, auth }) {
   const pending = new Set(app.sync.ops?.map((o) => o.key) ?? []);
   const sessions = app.history.filter((s) => s.id !== app.draft?.id);
 
@@ -40,6 +41,27 @@ export function History({ app }) {
         ))}
       </ul>
       <button type="button" class="link" onClick={app.refresh}>Actualizar</button>
+      {auth && <Logout auth={auth} pending={app.sync.pending} />}
     </div>
+  );
+}
+
+/** Cerrar sesión borra los datos del móvil. Si queda algo sin enviar, pide confirmar con un segundo toque. */
+function Logout({ auth, pending }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <section class="logout">
+      {auth.user?.username && <p class="hint">Sesión iniciada como <strong>{auth.user.username}</strong>.</p>}
+      {confirming && pending > 0 && (
+        <p class="warn">Hay {pending} cambio{pending === 1 ? '' : 's'} sin enviar que se perderán. ¿Cerrar sesión igualmente?</p>
+      )}
+      <button
+        type="button"
+        class="danger small"
+        onClick={() => (pending > 0 && !confirming ? setConfirming(true) : auth.logout())}
+      >
+        {confirming && pending > 0 ? 'Sí, cerrar sesión' : 'Cerrar sesión'}
+      </button>
+    </section>
   );
 }

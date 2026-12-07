@@ -72,9 +72,16 @@ def test_respeta_los_limites_del_backend(cat):
 
 
 class _FakeBackend(BaseHTTPRequestHandler):
-    """Imita las tres rutas de la API que usa el importador."""
+    """Imita el login y las tres rutas de la API que usa el importador."""
     ejercicios = {"Press banca con barra": 1, "Jalón al pecho": 7}
     peticiones: list = []
+    TOKEN = "token-de-prueba"
+
+    def _autorizado(self):
+        if self.headers.get("Authorization") == f"Bearer {self.TOKEN}":
+            return True
+        self._json(401)
+        return False
 
     def _json(self, codigo, cuerpo=None):
         datos = b"" if cuerpo is None else json.dumps(cuerpo).encode()
@@ -88,15 +95,30 @@ class _FakeBackend(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(int(self.headers["Content-Length"])))
 
     def do_GET(self):
+        if not self._autorizado():
+            return
         q = parse_qs(urlparse(self.path).query)["q"][0]
         i = self.ejercicios.get(q)
         self._json(200, [] if i is None else [{"exerciseId": i, "name": q, "score": 1.0}])
 
     def do_POST(self):
+        if self.path == "/api/auth/login":
+            cuerpo = self._cuerpo()
+            if cuerpo != {"username": "daniel", "password": "secreta"}:
+                return self._json(401, {"message": "Usuario o contraseña incorrectos"})
+            self.send_response(200)
+            self.send_header("Set-Cookie", f"{loader.COOKIE_SESION}={self.TOKEN}; Path=/api; HttpOnly; SameSite=Strict")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if not self._autorizado():
+            return
         self.peticiones.append(("POST", self.path, self._cuerpo()))
         self._json(204)
 
     def do_PUT(self):
+        if not self._autorizado():
+            return
         cuerpo = self._cuerpo()
         self.peticiones.append(("PUT", self.path, cuerpo))
         self._json(200, cuerpo)
@@ -117,6 +139,12 @@ def backend():
 
 def test_cliente_http(backend):
     api = loader.ApiHttp(backend)
+    with pytest.raises(loader.ErrorLogin, match="iniciar sesión"):
+        loader.resolver_ids(api, {"Press banca con barra"})
+    with pytest.raises(loader.ErrorLogin, match="incorrectos"):
+        api.entrar("daniel", "otra")
+
+    api.entrar("daniel", "secreta")
     ids, faltan = loader.resolver_ids(api, {"Press banca con barra", "Remo con barra"})
     assert ids == {"Press banca con barra": 1}
     assert faltan == ["Remo con barra"]

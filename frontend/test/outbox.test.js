@@ -84,4 +84,16 @@ describe('outbox', () => {
     expect(calls).toEqual([1, 2]);
     expect(box.snapshot().pending).toBe(0);
   });
+
+  it('un 401 (sesión caducada) no pierde nada: se para hasta volver a entrar', async () => {
+    const server = fakeServer([401]);
+    const box = createOutbox({ send: server.send });
+    box.enqueue({ key: 'a', method: 'PUT', path: '/a', body: {} });
+    box.enqueue({ key: 'b', method: 'PUT', path: '/b', body: {} });
+    await box.flush();
+    expect(server.calls).toHaveLength(1);
+    expect(box.snapshot()).toMatchObject({ pending: 2, failed: [] });
+    await box.flush(); // tras el login
+    expect(box.snapshot().pending).toBe(0);
+  });
 });

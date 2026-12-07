@@ -5,5 +5,7 @@ class MemoryStorage {
   setItem(k, v) { this.#m.set(k, String(v)); }
   removeItem(k) { this.#m.delete(k); }
   clear() { this.#m.clear(); }
+  key(i) { return [...this.#m.keys()][i] ?? null; }
+  get length() { return this.#m.size; }
 }
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true });
