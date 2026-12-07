@@ -3,7 +3,8 @@
 --
 -- Migración repetible: borra el usuario demo y lo regenera. Simula
 -- 12 semanas de una rutina empuje/tirón/pierna con progresión, algo de
--- ruido, semanas malas (exámenes) y medidas corporales semanales.
+-- ruido, semanas malas (exámenes), pesajes 3 veces por semana y medidas
+-- con cinta métrica cada dos semanas.
 -- setseed() hace que los datos sean siempre los mismos.
 -- =====================================================================
 
@@ -11,6 +12,10 @@ DELETE FROM app_user WHERE id = 'd3300000-0000-4000-8000-000000000001';
 
 INSERT INTO app_user (id, email, display_name, is_demo)
 VALUES ('d3300000-0000-4000-8000-000000000001', 'demo@gymapp.local', 'Usuario demo', true);
+
+-- Medidas que apunta el usuario demo: peso cada semana, cinta cada 2 semanas
+INSERT INTO body_settings (user_id, fields, weigh_every_days, measure_every_days)
+VALUES ('d3300000-0000-4000-8000-000000000001', '{weightKg,waistCm,chestCm,armCm,thighCm,hipCm}', 7, 14);
 
 DO $$
 DECLARE
@@ -42,12 +47,21 @@ BEGIN
         -- semanas 5 y 9: exámenes -> se rinde algo peor y se salta un día
         v_bad := v_week IN (5, 9);
 
-        -- medida corporal semanal (lunes)
-        INSERT INTO body_measurement (id, user_id, measured_on, weight_kg, height_cm, waist_cm, arm_cm)
-        VALUES (gen_random_uuid(), v_user, v_start + v_week * 7,
-                round((74 + v_week * 0.15 + random() * 0.6)::numeric, 1), 178,
-                round((81 - v_week * 0.1 + random() * 0.5)::numeric, 1),
-                round((35 + v_week * 0.05)::numeric, 1));
+        -- pesaje lunes, miércoles y viernes (volumen limpio: ~+0,17 kg/semana
+        -- con ±0,4 kg de ruido diario) y cinta métrica cada dos semanas
+        FOR i IN 0..2 LOOP
+            INSERT INTO body_measurement (user_id, measured_on, weight_kg, height_cm, chest_cm, waist_cm,
+                                          hip_cm, arm_cm, thigh_cm)
+            SELECT v_user, v_start + v_week * 7 + i * 2,
+                   round((74 + (v_week * 7 + i * 2) * 0.025 + random() * 0.8 - 0.4)::numeric, 1),
+                   CASE WHEN full_day THEN 178 END,
+                   CASE WHEN full_day THEN round((98 + v_week * 0.17 + random() * 0.4)::numeric, 1) END,
+                   CASE WHEN full_day THEN round((81 + v_week * 0.04 + random() * 0.4)::numeric, 1) END,
+                   CASE WHEN full_day THEN round((95 + v_week * 0.05 + random() * 0.3)::numeric, 1) END,
+                   CASE WHEN full_day THEN round((35 + v_week * 0.07 + random() * 0.2)::numeric, 1) END,
+                   CASE WHEN full_day THEN round((56 + v_week * 0.12 + random() * 0.3)::numeric, 1) END
+            FROM (SELECT i = 0 AND v_week % 2 = 0 AS full_day) d;
+        END LOOP;
 
         -- check-in diario
         FOR i IN 0..6 LOOP

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAppState } from '../app-state.js';
+import { useBody } from '../body-state.js';
+import { Body } from './Body.jsx';
 import { History } from './History.jsx';
 import { Progress } from './Progress.jsx';
 import { Workout } from './Workout.jsx';
@@ -7,6 +9,7 @@ import { Workout } from './Workout.jsx';
 const TABS = [
   { id: 'entreno', label: 'Entreno', icon: '🏋️' },
   { id: 'progreso', label: 'Progreso', icon: '📈' },
+  { id: 'cuerpo', label: 'Cuerpo', icon: '📏' },
   { id: 'historial', label: 'Historial', icon: '🗓️' },
 ];
 
@@ -25,6 +28,7 @@ function SyncBadge({ online, sync, loading }) {
 
 export function App({ auth }) {
   const app = useAppState();
+  const body = useBody(app);
   const [tab, setTab] = useState(currentTab);
 
   useEffect(() => {
@@ -42,6 +46,7 @@ export function App({ auth }) {
       <main>
         {tab === 'entreno' && <Workout app={app} />}
         {tab === 'progreso' && <Progress app={app} />}
+        {tab === 'cuerpo' && <Body body={body} app={app} />}
         {tab === 'historial' && <History app={app} auth={auth} />}
       </main>
       <nav class="tabbar">
@@ -49,6 +54,7 @@ export function App({ auth }) {
           <a key={t.id} href={`#${t.id}`} class={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
             <span aria-hidden="true">{t.icon}</span>
             {t.label}
+            {t.id === 'cuerpo' && body.anyDue && <i class="tab-dot" aria-label="(toca medirse)" />}
           </a>
         ))}
       </nav>

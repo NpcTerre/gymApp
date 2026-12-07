@@ -95,6 +95,11 @@ Todo exige sesión (cookie de la PWA o `Authorization: Bearer`) salvo `login`, `
 | GET | `/api/sessions/repeat?label=Empuje` | Borrador con los ejercicios y pesos de la última sesión |
 | GET | `/api/metrics/progression/{exerciseId}` | Mejor 1RM estimado, serie top y volumen por sesión |
 | GET | `/api/metrics/weekly-volume?weeks=8` | Series efectivas por músculo y semana |
+| PUT | `/api/body/measurements/{día}` | Medidas de un día (`2026-12-07`): idempotente, sustituye ese día |
+| GET | `/api/body/measurements?days=365` | Historial de medidas corporales |
+| DELETE | `/api/body/measurements/{día}` | Borrar las medidas de un día |
+| GET/PUT | `/api/body/settings` | Qué medidas sigues y cada cuántos días toca pesarse y medirse |
+| GET | `/api/body/relative-strength?weeks=12` | 1RM estimado ÷ peso corporal por semana en los básicos |
 
 ### Notación rápida
 
@@ -139,6 +144,7 @@ con datos ficticios.
 - [x] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
 - [x] Importar las notas antiguas del bloc de notas ([`tools/import`](tools/import))
 - [ ] Sugerencias de carga (doble progresión), objetivos de volumen por músculo
-- [ ] Check-in diario y medidas corporales en la PWA
+- [x] Medidas corporales: peso medio semanal, tendencia, indicadores y fuerza relativa ([detalles](docs/medidas.md))
+- [ ] Check-in diario en la PWA
 - [ ] Calendario (iCal): horas de estudio, exámenes, días cargados
 - [x] Login y despliegue con demo pública
