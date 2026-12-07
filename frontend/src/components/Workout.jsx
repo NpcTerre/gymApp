@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { daysAgo, formatDuration } from '../format.js';
+import { ACTIONS, applySuggestion, newRecords, suggestionFor, suggestionText } from '../insights.js';
 import {
   addExercise, doneCount, formatKg, labelsFromHistory, lastPerformance, lastPerformedAt, logSet,
   newSession, removeExercise, removeSet, repeatFrom, suggestNext, summarizeSets, updateSet,
@@ -20,22 +21,45 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
+/**
+ * Guarda en cada ejercicio del borrador la sugerencia y el récord de antes de
+ * empezar. Durante la sesión el servidor ya recibe las series de hoy, y si se
+ * leyeran de nuevo la sugerencia y el récord ya las incluirían.
+ */
+function annotate(draft, insights, history) {
+  return {
+    ...draft,
+    exercises: draft.exercises.map((e) => (e.suggestion !== undefined ? e : {
+      ...e,
+      suggestion: suggestionFor(insights?.suggestions, e.exerciseId, history),
+      record: insights?.records?.find((r) => r.exerciseId === e.exerciseId) ?? null,
+    })),
+  };
+}
+
 /** Pantalla sin sesión en curso: repetir una anterior (lo habitual) o empezar de cero. */
-function StartScreen({ app }) {
+function StartScreen({ app, insights }) {
   const [label, setLabel] = useState('');
   const templates = useMemo(() => labelsFromHistory(app.history).slice(0, 6), [app.history]);
   const last = app.history[0];
+  // el plan sale de la última vez, con la sugerencia de carga ya aplicada
+  const adjust = (exerciseId, sets) => applySuggestion(sets, suggestionFor(insights?.suggestions, exerciseId, app.history));
+  const start = (session) => app.setDraft(annotate(repeatFrom(session, new Date(), adjust), insights, app.history));
+  const comeback = last && (Date.now() - Date.parse(last.startedAt)) / 86_400_000 > 28;
 
   return (
     <div class="start">
       {templates.length > 0 && (
         <section>
           <h2>Repetir sesión</h2>
-          <p class="hint">Mismos ejercicios y pesos que la última vez. Sólo corriges lo que cambie.</p>
+          <p class="hint">Mismos ejercicios que la última vez, con la carga ajustada según cómo te fue. Sólo corriges lo que cambie.</p>
+          {comeback && (
+            <p class="insight">Vuelves tras un parón: el plan baja los pesos de la última vez para recalibrar. Las primeras sesiones, deja unas 3 repeticiones en reserva y apunta el RIR: así la app sabe cuándo subir.</p>
+          )}
           <ul class="template-list">
             {templates.map((s) => (
               <li key={s.id}>
-                <button type="button" class="template" onClick={() => app.setDraft(repeatFrom(s))}>
+                <button type="button" class="template" onClick={() => start(s)}>
                   <strong>{s.label}</strong>
                   <small>{daysAgo(s.startedAt)} · {s.exercises.length} ejercicios</small>
                 </button>
@@ -45,7 +69,7 @@ function StartScreen({ app }) {
         </section>
       )}
       {last && !last.label && (
-        <button type="button" class="template" onClick={() => app.setDraft(repeatFrom(last))}>
+        <button type="button" class="template" onClick={() => start(last)}>
           <strong>Repetir la última</strong>
           <small>{daysAgo(last.startedAt)} · {last.exercises.length} ejercicios</small>
         </button>
@@ -124,7 +148,23 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
   );
 }
 
-function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previous }) {
+/** "↑ 62,5 kg × 6" y, al tocar, el porqué. */
+function SuggestionHint({ suggestion }) {
+  if (!suggestion) return null;
+  const a = ACTIONS[suggestion.action];
+  return (
+    <details class={`suggestion ${a.cls}`}>
+      <summary>
+        <span class="suggestion-tag">{a.label}</span>
+        <strong>{suggestionText(suggestion)}</strong>
+        <small>rango {suggestion.repMin}–{suggestion.repMax}</small>
+      </summary>
+      <p>{suggestion.reason}</p>
+    </details>
+  );
+}
+
+function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previous, suggestion, record }) {
   const [editing, setEditing] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const cardRef = useRef(null);
@@ -163,6 +203,10 @@ function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previou
       {previous && (
         <p class="hint">Última vez ({daysAgo(previous.startedAt)}): {summarizeSets(previous.sets)}</p>
       )}
+      <SuggestionHint suggestion={suggestion} />
+      {newRecords(exercise.sets, record).map((r) => (
+        <p key={r.kind} class="record-badge">🏆 {r.kind === 'e1rm' ? `Nuevo récord de 1RM estimado: ${formatKg(r.value)} kg` : `Nunca habías movido ${formatKg(r.value)} kg aquí`}</p>
+      ))}
       <ol class="sets">
         {exercise.sets.map((s, i) => (
           <li key={s.id} class={`${s.done ? 'done' : 'planned'} ${editing === i ? 'editing' : ''}`}>
@@ -227,7 +271,7 @@ function FinishSheet({ app, onClose }) {
   );
 }
 
-export function Workout({ app }) {
+export function Workout({ app, insights }) {
   const { draft } = app;
   const [openIndex, setOpenIndex] = useState(0);
   const [sheet, setSheet] = useState(null);
@@ -235,7 +279,7 @@ export function Workout({ app }) {
 
   const pastHistory = useMemo(() => app.history.filter((s) => s.id !== draft?.id), [app.history, draft?.id]);
 
-  if (!draft) return <StartScreen app={app} />;
+  if (!draft) return <StartScreen app={app} insights={insights} />;
 
   const lastSet = lastPerformedAt(draft);
   const count = doneCount(draft);
@@ -272,6 +316,8 @@ export function Workout({ app }) {
             onOpen={() => setOpenIndex(i)}
             onCompleted={() => i + 1 < draft.exercises.length && setOpenIndex(i + 1)}
             previous={lastPerformance(pastHistory, e.exerciseId)}
+            suggestion={e.suggestion}
+            record={e.record}
           />
         ))}
       </ul>
@@ -288,7 +334,9 @@ export function Workout({ app }) {
           onClose={() => setSheet(null)}
           onPick={(ex) => {
             const prev = lastPerformance(pastHistory, ex.exerciseId);
-            app.setDraft(addExercise(draft, ex, prev?.sets.filter((s) => s.setType !== 'calentamiento')));
+            const plan = applySuggestion(prev?.sets.filter((s) => s.setType !== 'calentamiento'),
+              suggestionFor(insights?.suggestions, ex.exerciseId, pastHistory));
+            app.setDraft(annotate(addExercise(draft, ex, plan), insights, pastHistory));
             setOpenIndex(draft.exercises.length);
             setSheet(null);
           }}

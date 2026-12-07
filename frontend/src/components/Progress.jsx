@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { apiGet } from '../api.js';
 import { formatShortDate } from '../format.js';
+import { ACTIONS, suggestionFor, suggestionText } from '../insights.js';
 import { formatKg, recentExercises } from '../session.js';
 import { ExercisePicker } from './ExercisePicker.jsx';
 import { LineChart } from './LineChart.jsx';
+import { Sheet } from './Sheet.jsx';
+import { Stepper } from './Stepper.jsx';
+import { WeeklyPanel } from './WeeklyPanel.jsx';
+
+const VIEWS = [
+  { id: 'semana', label: 'Semana' },
+  { id: 'ejercicio', label: 'Por ejercicio' },
+];
 
 const METRICS = [
   { id: 'bestE1rmKg', label: '1RM estimado', unit: 'kg', help: 'Epley: peso × (1 + reps/30), mejor serie de cada sesión' },
@@ -28,9 +37,112 @@ function bestPerDay(rows, key) {
   return [...byDay.values()];
 }
 
-export function Progress({ app }) {
-  const recent = useMemo(() => recentExercises(app.history).slice(0, 8), [app.history]);
+/** Pestaña Progreso: panel semanal (volumen y próxima sesión) o detalle de un ejercicio. */
+export function Progress({ app, insights }) {
+  const [view, setView] = useState('semana');
   const [exercise, setExercise] = useState(null);
+  return (
+    <>
+      <div class="segmented" role="group" aria-label="Vista">
+        {VIEWS.map((v) => (
+          <button type="button" key={v.id} class={view === v.id ? 'on' : ''} aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>
+        ))}
+      </div>
+      {view === 'semana'
+        ? (
+          <WeeklyPanel
+            app={app}
+            insights={insights}
+            onPickExercise={(s) => { setExercise({ exerciseId: s.exerciseId, name: s.exerciseName }); setView('ejercicio'); }}
+          />
+        )
+        : <ExerciseProgress app={app} insights={insights} exercise={exercise} setExercise={setExercise} />}
+    </>
+  );
+}
+
+/** Mejor 1RM estimado, serie más pesada, mejor sesión y récords por repeticiones. */
+function Records({ record, exerciseId, sync }) {
+  const [reps, setReps] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    setReps(null);
+    apiGet(`/api/metrics/records/${exerciseId}/reps`).then((d) => !cancelled && setReps(d)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [exerciseId, sync]);
+  if (!record) return null;
+  return (
+    <section>
+      <h3>Récords</h3>
+      <ul class="records">
+        {record.bestE1rmKg != null && (
+          <li>
+            <small>1RM estimado</small>
+            <strong>{formatKg(record.bestE1rmKg)} kg</strong>
+            <small>{formatKg(record.bestE1rmWeightKg)}×{record.bestE1rmReps} · {formatShortDate(record.bestE1rmDay)}</small>
+          </li>
+        )}
+        <li>
+          <small>Más peso</small>
+          <strong>{formatKg(record.maxWeightKg)} kg</strong>
+          <small>×{record.maxWeightReps} · {formatShortDate(record.maxWeightDay)}</small>
+        </li>
+        {record.bestVolumeKg != null && (
+          <li>
+            <small>Mejor sesión</small>
+            <strong>{formatKg(Math.round(Number(record.bestVolumeKg)))} kg</strong>
+            <small>volumen · {formatShortDate(record.bestVolumeDay)}</small>
+          </li>
+        )}
+      </ul>
+      {reps?.length > 0 && (
+        <details class="table-view">
+          <summary>Récords por repeticiones</summary>
+          <table>
+            <thead><tr><th>Al menos</th><th>Peso</th><th>Hecho</th><th>Día</th></tr></thead>
+            <tbody>
+              {reps.map((r) => (
+                <tr key={r.reps}>
+                  <td>{r.reps} {r.reps === 1 ? 'rep' : 'reps'}</td>
+                  <td>{formatKg(r.weightKg)} kg</td>
+                  <td>{formatKg(r.weightKg)}×{r.doneReps}</td>
+                  <td>{formatShortDate(r.localDay)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function RangeSheet({ suggestion, insights, onClose }) {
+  const [min, setMin] = useState(suggestion.repMin);
+  const [max, setMax] = useState(suggestion.repMax);
+  const [inc, setInc] = useState(Number(suggestion.incrementKg));
+  const [error, setError] = useState(null);
+  const run = (p) => p.then(onClose).catch((e) => setError(e.message ?? 'No se ha podido guardar (¿sin conexión?)'));
+  return (
+    <Sheet title={`Rango de ${suggestion.exerciseName}`} onClose={onClose}>
+      <p class="hint">Doble progresión: trabajas con el mismo peso hasta llegar al máximo de repeticiones en todas las series; entonces subes el incremento y vuelves al mínimo.</p>
+      <div class="editor-grid">
+        <Stepper label="Reps mín." value={min} step={1} min={1} decimals={0} onChange={setMin} />
+        <Stepper label="Reps máx." value={max} step={1} min={1} decimals={0} onChange={setMax} />
+      </div>
+      <Stepper label="Incremento" suffix="kg" value={inc} step={0.5} min={0.5} onChange={setInc} />
+      {error && <p class="error">{error}</p>}
+      <button type="button" class="primary big" disabled={min > max || max > 30} onClick={() => run(insights.setRepRange(suggestion.exerciseId, min, max, inc))}>Guardar</button>
+      {suggestion.customRange && (
+        <button type="button" class="link" onClick={() => run(insights.resetRepRange(suggestion.exerciseId))}>Volver al rango por defecto</button>
+      )}
+    </Sheet>
+  );
+}
+
+function ExerciseProgress({ app, insights, exercise, setExercise }) {
+  const recent = useMemo(() => recentExercises(app.history).slice(0, 8), [app.history]);
+  const [rangeSheet, setRangeSheet] = useState(false);
   const [metric, setMetric] = useState(METRICS[0]);
   const [days, setDays] = useState(180);
   const [data, setData] = useState(null);
@@ -38,6 +150,8 @@ export function Progress({ app }) {
   const [picking, setPicking] = useState(false);
 
   const selected = exercise ?? recent[0] ?? null;
+  const suggestion = selected ? suggestionFor(insights?.suggestions, selected.exerciseId, app.history) : null;
+  const record = selected ? insights?.records?.find((r) => r.exerciseId === selected.exerciseId) : null;
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -77,6 +191,19 @@ export function Progress({ app }) {
       </div>
 
       <h2>{selected.name}</h2>
+
+      {suggestion && (
+        <div class={`suggestion open ${ACTIONS[suggestion.action].cls}`}>
+          <div class="suggestion-head">
+            <span class="suggestion-tag">{ACTIONS[suggestion.action].label}</span>
+            <strong>Próxima vez: {suggestionText(suggestion)}</strong>
+          </div>
+          <p>{suggestion.reason}</p>
+          <button type="button" class="link inline" onClick={() => setRangeSheet(true)}>
+            Rango {suggestion.repMin}–{suggestion.repMax} reps, +{formatKg(suggestion.incrementKg)} kg{suggestion.customRange ? ' (tuyo)' : ''} · cambiar
+          </button>
+        </div>
+      )}
 
       <div class="segmented" role="group" aria-label="Métrica">
         {METRICS.map((m) => (
@@ -122,6 +249,10 @@ export function Progress({ app }) {
           </table>
         </details>
       )}
+
+      <Records record={record} exerciseId={selected.exerciseId} sync={app.sync.pending === 0} />
+
+      {rangeSheet && suggestion && <RangeSheet suggestion={suggestion} insights={insights} onClose={() => setRangeSheet(false)} />}
 
       {picking && (
         <ExercisePicker

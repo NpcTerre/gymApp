@@ -45,6 +45,19 @@ export async function apiPost(path, body) {
   return res.status === 204 ? null : res.json();
 }
 
+async function send(method, path, body) {
+  const res = check401(await fetch(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body == null ? undefined : JSON.stringify(body),
+  }));
+  if (!res.ok) throw await errorFrom(res, `${method} ${path}: ${res.status}`);
+  return res.status === 204 ? null : res.json();
+}
+
+export const apiPut = (path, body) => send('PUT', path, body);
+export const apiDelete = (path) => send('DELETE', path);
+
 /** Envía una operación de la cola offline. Devuelve la Response (la cola mira el status). */
 export async function sendOp(op) {
   return check401(await fetch(BASE + op.path, {
