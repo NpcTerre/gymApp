@@ -106,10 +106,12 @@ BEGIN
                 END IF;
 
                 FOR v_set IN 1..3 LOOP
-                    v_reps := greatest(4, 10 - v_set - floor(random() * 2)::int - CASE WHEN v_bad THEN 1 ELSE 0 END);
+                    -- aislamiento (pesos bajos) en rangos más altos, como se suele entrenar
+                    v_reps := greatest(4, 10 - v_set - floor(random() * 2)::int - CASE WHEN v_bad THEN 1 ELSE 0 END
+                                          + CASE WHEN (v_ex ->> 1)::numeric < 40 THEN 3 ELSE 0 END);
                     INSERT INTO exercise_set (id, session_exercise_id, position, set_type, weight_kg, reps, rir)
                     VALUES (gen_random_uuid(), v_se, v_set, 'efectiva', v_weight, v_reps,
-                            greatest(0, 3 - v_set + CASE WHEN v_bad THEN -1 ELSE 0 END));
+                            greatest(0, 3 - floor(random() * 2)::int + CASE WHEN v_bad THEN -2 ELSE 0 END));
                 END LOOP;
             END LOOP;
         END LOOP;

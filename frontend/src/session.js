@@ -34,15 +34,19 @@ function plannedFrom(sets) {
   }));
 }
 
-/** "Repetir sesión": mismos ejercicios y pesos que la anterior, como plan. */
-export function repeatFrom(previous, now = new Date()) {
+/**
+ * "Repetir sesión": mismos ejercicios y pesos que la anterior, como plan.
+ * adjust(exerciseId, sets) permite cambiar el plan de cada ejercicio (la app
+ * lo usa para aplicar la sugerencia de carga).
+ */
+export function repeatFrom(previous, now = new Date(), adjust = null) {
   const draft = newSession(previous.label ?? '', now);
   draft.exercises = previous.exercises.map((e) => ({
     id: uuid(),
     exerciseId: e.exerciseId,
     exerciseName: e.exerciseName,
     notes: null,
-    sets: plannedFrom(e.sets),
+    sets: plannedFrom(adjust ? adjust(e.exerciseId, e.sets) : e.sets),
   }));
   return draft;
 }

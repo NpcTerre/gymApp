@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAppState } from '../app-state.js';
+import { useInsights } from '../insights-state.js';
 import { useBody } from '../body-state.js';
 import { Body } from './Body.jsx';
 import { History } from './History.jsx';
@@ -28,6 +29,7 @@ function SyncBadge({ online, sync, loading }) {
 
 export function App({ auth }) {
   const app = useAppState();
+  const insights = useInsights(app);
   const body = useBody(app);
   const [tab, setTab] = useState(currentTab);
 
@@ -44,8 +46,8 @@ export function App({ auth }) {
         <SyncBadge online={app.online} sync={app.sync} loading={app.loading} />
       </header>
       <main>
-        {tab === 'entreno' && <Workout app={app} />}
-        {tab === 'progreso' && <Progress app={app} />}
+        {tab === 'entreno' && <Workout app={app} insights={insights} />}
+        {tab === 'progreso' && <Progress app={app} insights={insights} />}
         {tab === 'cuerpo' && <Body body={body} app={app} />}
         {tab === 'historial' && <History app={app} auth={auth} />}
       </main>
