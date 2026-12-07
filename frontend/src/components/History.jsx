@@ -1,0 +1,45 @@
+import { formatDay } from '../format.js';
+import { summarizeSets } from '../session.js';
+
+export function History({ app }) {
+  const pending = new Set(app.sync.ops?.map((o) => o.key) ?? []);
+  const sessions = app.history.filter((s) => s.id !== app.draft?.id);
+
+  return (
+    <div class="history">
+      {app.sync.failed.length > 0 && (
+        <section class="card failed">
+          <h3>⚠ Cambios que el servidor ha rechazado</h3>
+          <ul>
+            {app.sync.failed.map((f) => (
+              <li key={f.seq}><code>{f.method} {f.path}</code> → {f.status}</li>
+            ))}
+          </ul>
+          <button type="button" onClick={app.dismissFailed}>Entendido</button>
+        </section>
+      )}
+      {!sessions.length && <p class="empty">Todavía no hay sesiones.</p>}
+      <ul class="cards">
+        {sessions.map((s) => (
+          <li class="card" key={s.id}>
+            <details>
+              <summary>
+                <strong>{formatDay(s.startedAt)}</strong> {s.label && <span class="tag">{s.label}</span>}
+                {pending.has(`session:${s.id}`) && <span class="badge badge-pending">pendiente</span>}
+                <small> · {s.exercises.reduce((n, e) => n + e.sets.length, 0)} series</small>
+              </summary>
+              <ul class="history-exercises">
+                {s.exercises.map((e) => (
+                  <li key={e.id}><strong>{e.exerciseName}</strong> <span>{summarizeSets(e.sets)}</span></li>
+                ))}
+              </ul>
+              {s.sessionRpe && <p class="hint">RPE de la sesión: {s.sessionRpe}</p>}
+              {s.notes && <p class="hint">{s.notes}</p>}
+            </details>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="link" onClick={app.refresh}>Actualizar</button>
+    </div>
+  );
+}
