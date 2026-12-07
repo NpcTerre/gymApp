@@ -1,0 +1,11 @@
+# Credenciales sólo para los tests (contraseña "test-password").
+# Con el perfil demo se usan las de la demo (demo/demo).
+spring:
+  config:
+    activate:
+      on-profile: "!demo"
+app:
+  auth:
+    username: test
+    password-hash: "$2a$10$cr4Yjei4t3qBJE06dsqpfe22ck0UdgBsPHe6fn6WjLZftsoYejPLi"
+    jwt-secret: dGVzdC1zb2xvLXBhcmEtbG9zLXRlc3RzLWRlLWd5bWFwcC1uby11c2FyLWVuLXByb2R1Y2Npb24=

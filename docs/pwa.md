@@ -89,5 +89,17 @@ el backend necesita `APP_CORS_ORIGINS=https://tu-dominio`.
 El service worker y la instalación sólo funcionan con HTTPS (o `localhost`).
 Por la wifi de casa (`npm run dev` y abrir `http://IP-del-PC:5173` en el
 móvil) la app funciona, pero sin modo offline ni "Añadir a pantalla de
-inicio" como app. Para usarla de verdad a diario hace falta desplegarla con
-HTTPS, y antes, añadir login, porque hoy la API no pide autenticación.
+inicio" como app. Para usarla de verdad a diario está desplegada con HTTPS y
+login: ver [despliegue.md](despliegue.md).
+
+## Login y modo offline
+
+- Si ya entraste alguna vez, la app abre directamente con lo guardado, aunque
+  no haya red. El login sólo se pide cuando el servidor responde 401.
+- Un 401 en la cola de envíos **no** se trata como error del dato: la cola se
+  para y conserva todo hasta volver a entrar (`src/outbox.js`).
+- El token va en una cookie HttpOnly que el JavaScript no ve; el móvil sólo
+  guarda tu nombre de usuario (`src/session-auth.js`).
+- `/api/auth/*` nunca se sirve desde la caché del service worker.
+- Cerrar sesión (en Historial) borra los datos del móvil; si hay cambios sin
+  enviar, pide confirmación.

@@ -22,7 +22,7 @@ function SyncBadge({ online, sync }) {
   return <span class="badge badge-ok">✓ Guardado</span>;
 }
 
-export function App() {
+export function App({ auth }) {
   const app = useAppState();
   const [tab, setTab] = useState(currentTab);
 
@@ -35,13 +35,13 @@ export function App() {
   return (
     <div class="app">
       <header class="topbar">
-        <h1>gymApp</h1>
+        <h1>gymApp{auth?.user?.demo && <span class="tag tag-demo">demo</span>}</h1>
         <SyncBadge online={app.online} sync={app.sync} />
       </header>
       <main>
         {tab === 'entreno' && <Workout app={app} />}
         {tab === 'progreso' && <Progress app={app} />}
-        {tab === 'historial' && <History app={app} />}
+        {tab === 'historial' && <History app={app} auth={auth} />}
       </main>
       <nav class="tabbar">
         {TABS.map((t) => (

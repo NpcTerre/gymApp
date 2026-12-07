@@ -1,0 +1,10 @@
+**/node_modules
+**/target
+frontend/dist
+datos-privados
+tools
+docs
+.git
+.github
+*.env
+.env

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -14,11 +15,27 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("demo")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AsOwner.class})
 class DemoProfileTest {
 
     @Autowired
     MockMvcTester mvc;
+
+    @Test
+    void demoCredentialsArePublicAndWork() {
+        assertThat(mvc.get().uri("/api/auth/info"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.demo", v -> v.assertThat().isEqualTo(true))
+            .hasPathSatisfying("$.demoUsername", v -> v.assertThat().isEqualTo("demo"));
+
+        assertThat(mvc.post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"demo\",\"password\":\"demo\"}"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.demo", v -> v.assertThat().isEqualTo(true));
+    }
 
     @Test
     void demoDataIsLoadedAndExposed() {

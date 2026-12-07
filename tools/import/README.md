@@ -22,9 +22,10 @@ python -m gymimport analizar ~/Descargas/notas-gym.txt
 #    quede nada pendiente. Las decisiones se conservan entre ejecuciones.
 python -m gymimport analizar ~/Descargas/notas-gym.txt
 
-# 3. Cargar (con el backend arrancado)
+# 3. Cargar (con el backend arrancado). Pide la contraseña de la app.
 python -m gymimport cargar --simular        # escribe carga.json, no envía nada
-python -m gymimport cargar --api http://localhost:8080
+python -m gymimport cargar --api http://localhost:8080 --usuario dev        # local, contraseña dev
+python -m gymimport cargar --api https://gymapp-xxxx.onrender.com --usuario daniel   # desplegada
 ```
 
 `datos-privados/` está en `.gitignore`: tus notas y lo que se genera a partir

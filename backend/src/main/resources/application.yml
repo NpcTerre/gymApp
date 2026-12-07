@@ -5,6 +5,8 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/gymapp}
     username: ${DB_USER:gymapp}
     password: ${DB_PASSWORD:gymapp}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}   # Neon gratuito y 512 MB de RAM: pocas conexiones bastan
   jpa:
     open-in-view: false
     hibernate:
@@ -12,17 +14,43 @@ spring:
   flyway:
     locations: classpath:db/migration
 
-# Usuario propietario. Mientras no haya login, toda la API actúa en su nombre.
+server:
+  port: ${PORT:8080}                 # Render indica el puerto en PORT
+  forward-headers-strategy: native   # detrás del proxy HTTPS de Render: IP real y esquema https
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
+
+# Usuario propietario: en cuyo nombre actúa la API una vez dentro.
 app:
   owner:
     id: ${APP_OWNER_ID:5a1e0000-0000-4000-8000-000000000001}
     email: ${APP_OWNER_EMAIL:yo@gymapp.local}
     display-name: ${APP_OWNER_NAME:Yo}
+  # Login. Sin estas variables la app no arranca (ver docs/despliegue.md).
+  auth:
+    username: ${APP_AUTH_USERNAME:}
+    password-hash: ${APP_AUTH_PASSWORD_HASH:}   # BCrypt, nunca la contraseña en claro
+    jwt-secret: ${APP_AUTH_JWT_SECRET:}         # openssl rand -base64 48
+    token-ttl: ${APP_AUTH_TOKEN_TTL:60d}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:}   # sólo si la PWA vive en otro dominio
 
 ---
-# Perfil demo: carga datos ficticios y la API muestra al usuario demo.
+# Perfil dev: credenciales fijas para trabajar en local (usuario "dev", contraseña "dev").
+spring:
+  config:
+    activate:
+      on-profile: dev
+app:
+  auth:
+    username: dev
+    password-hash: "$2a$10$RfBS6tUOlJ45jm.vN2g42.9SMr/wYNP8PO2m5dIqoIuz6lNxndITu"
+    jwt-secret: ZGV2LWxvY2FsLWNsYXZlLWRlLWRlc2Fycm9sbG8tbm8tdXNhci1lbi1wcm9k
+    cookie-secure: false
+
+---
+# Perfil demo: datos ficticios, usuario "demo" / contraseña "demo" (públicas a propósito).
 spring:
   config:
     activate:
@@ -34,3 +62,8 @@ app:
     id: d3300000-0000-4000-8000-000000000001
     email: demo@gymapp.local
     display-name: Usuario demo
+  auth:
+    demo: true
+    username: demo
+    password-hash: "$2a$10$7aiAMkx2BneX4tW5x/C6auipKdGjZcZuJhVVFfR4w73KoDA1Ik9J."
+    token-ttl: 1d

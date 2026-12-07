@@ -6,6 +6,8 @@ corporales y, más adelante, cómo influyen el sueño, el estrés y los exámene
 el rendimiento.
 
 > Estado: MVP. API + PWA para apuntar series en segundos, también sin cobertura.
+> Login y despliegue en Render + Neon (0 €), con una demo pública de datos
+> ficticios (usuario `demo`, contraseña `demo`).
 
 ## El problema
 
@@ -32,7 +34,9 @@ notación rápida).
 |---|---|
 | API | Java 21, Spring Boot 4, Spring Data JPA, JdbcClient |
 | Base de datos | PostgreSQL 17, migraciones con Flyway, `pg_trgm` + `unaccent` |
+| Seguridad | Spring Security, JWT (Nimbus) en cookie HttpOnly, BCrypt |
 | Tests | JUnit 5, Testcontainers (PostgreSQL real), MockMvc |
+| Despliegue | Docker, Render, Neon, GitHub Actions |
 | PWA | Preact + Vite, service worker propio, cola offline, gráficas SVG, Vitest |
 | Importador | Python 3 sin dependencias ([`tools/import`](tools/import)) |
 
@@ -43,8 +47,8 @@ Requisitos: JDK 21 y Docker.
 ```bash
 docker compose up -d                      # PostgreSQL en localhost:5432
 cd backend
-./mvnw spring-boot:run                    # tus datos (usuario propietario)
-./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # 12 semanas de datos ficticios
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # entrar con dev / dev
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # 12 semanas de datos ficticios, demo / demo
 ./mvnw verify                             # tests (levanta su propio PostgreSQL)
 ```
 
@@ -60,13 +64,28 @@ npm test
 Detalles y decisiones de la PWA (registro en un toque, offline, cola de envíos)
 en [docs/pwa.md](docs/pwa.md).
 
-Variables de entorno: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_OWNER_ID`,
-`APP_OWNER_EMAIL`, `APP_OWNER_NAME` y `APP_CORS_ORIGINS` (sólo si la PWA se sirve desde otro dominio).
+Variables de entorno: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_AUTH_USERNAME`,
+`APP_AUTH_PASSWORD_HASH` (BCrypt), `APP_AUTH_JWT_SECRET`, `APP_OWNER_NAME` y
+`APP_CORS_ORIGINS` (sólo si la PWA se sirve desde otro dominio). Sin las de
+`APP_AUTH_*` la app no arranca, salvo con los perfiles `dev` o `demo`.
+
+## Login y despliegue
+
+Login de un solo usuario con JWT en cookie `HttpOnly; Secure; SameSite=Strict`,
+desplegado en Render (Docker, HTTPS) con PostgreSQL en Neon, todo en planes
+gratuitos. Pasos, decisiones y medidas de seguridad en
+[docs/despliegue.md](docs/despliegue.md).
 
 ## API
 
+Todo exige sesión (cookie de la PWA o `Authorization: Bearer`) salvo `login`, `logout` e `info`.
+
 | Método | Ruta | Para qué |
 |---|---|---|
+| POST | `/api/auth/login` | Usuario y contraseña → cookie de sesión |
+| GET | `/api/auth/me` | Quién soy (renueva la sesión si tiene más de un día) |
+| POST | `/api/auth/logout` | Borra la cookie |
+| GET | `/api/auth/info` | Público: si es la demo, sus credenciales |
 | GET | `/api/exercises?q=press plano` | Autocompletado (exacto por alias, si no difuso). Sin `q`: recientes |
 | GET | `/api/exercises/catalog` | Catálogo completo con alias (la PWA lo guarda para buscar sin conexión) |
 | POST | `/api/exercises/{id}/aliases` | Confirmar que un texto es ese ejercicio: se aprende el alias |
@@ -122,4 +141,4 @@ con datos ficticios.
 - [ ] Sugerencias de carga (doble progresión), objetivos de volumen por músculo
 - [ ] Check-in diario y medidas corporales en la PWA
 - [ ] Calendario (iCal): horas de estudio, exámenes, días cargados
-- [ ] Login y despliegue con demo pública
+- [x] Login y despliegue con demo pública
