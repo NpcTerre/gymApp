@@ -44,6 +44,12 @@ class CatalogController {
         return search.search(currentUser.id(), q, safeLimit);
     }
 
+    /** Catálogo completo con alias, para buscar sin conexión desde la PWA. */
+    @GetMapping("/catalog")
+    List<ExerciseSearchService.CatalogEntry> catalog() {
+        return search.catalog(currentUser.id());
+    }
+
     @GetMapping("/{id}")
     Exercise get(@PathVariable long id) {
         return exercises.findById(id)

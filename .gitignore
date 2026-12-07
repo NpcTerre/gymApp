@@ -22,3 +22,7 @@ __pycache__/
 *.env
 datos-privados/
 *.dump
+
+# Frontend
+node_modules/
+frontend/dist/
