@@ -183,7 +183,7 @@ def _zona(nombre: str):
     try:
         return ZoneInfo(nombre)
     except ZoneInfoNotFoundError:
-        sys.exit(f"Zona horaria desconocida: {nombre}. En Windows instala tzdata: pip install tzdata")
+        sys.exit(f"Zona horaria desconocida: {nombre}. En Windows instala tzdata: py -m pip install tzdata")
 
 
 if __name__ == "__main__":
