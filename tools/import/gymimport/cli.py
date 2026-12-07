@@ -2,6 +2,7 @@
 
     python -m gymimport analizar NOTAS... [--salida DIR] [--anio 2023]
     python -m gymimport cargar [--salida DIR] [--api URL] [--usuario U] [--simular]
+    python -m gymimport deshacer [--api URL] [--usuario U] [--si]
 
 La contraseña se pide por teclado (no queda en el historial de la terminal) o
 se lee de la variable de entorno GYMAPP_CONTRASENA.
@@ -13,7 +14,7 @@ import argparse
 import getpass
 import os
 import sys
-from datetime import time
+from datetime import date, time
 from pathlib import Path
 
 from . import catalog, loader, mapping, notes, report, store
@@ -44,7 +45,15 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--hora", default="19:00", help="hora local a la que se asume cada sesión (HH:MM)")
     c.add_argument("--zona", default="Europe/Madrid", help="zona horaria de las notas")
 
+    d = sub.add_parser("deshacer", parents=[comun],
+                       help="borra del backend las sesiones creadas por el importador (no toca las de la app)")
+    d.add_argument("--api", default="http://localhost:8080", help="URL del backend")
+    d.add_argument("--usuario", default=os.environ.get("GYMAPP_USUARIO"), help="usuario de la app")
+    d.add_argument("--si", action="store_true", help="no pedir confirmación")
+
     args = p.parse_args(argv)
+    if args.comando == "deshacer":
+        return deshacer(args)
     args.salida.mkdir(parents=True, exist_ok=True)
     cat = catalog.cargar_sql(args.catalogo)
     return analizar(args, cat) if args.comando == "analizar" else cargar(args, cat)
@@ -60,12 +69,54 @@ def analizar(args, cat: catalog.Catalogo) -> int:
     mapping.guardar(filas, ruta_nombres)
     (args.salida / "informe.md").write_text(report.generar(lectura, filas, decisiones, errores), encoding="utf-8")
 
+    futuras = [s for s in lectura.sesiones if s.fecha > date.today()]
+    if futuras:
+        print(f"Aviso: {len(futuras)} sesiones tienen fecha futura (la primera, {futuras[0].fecha:%d/%m/%Y}). "
+              f"¿El año de --anio es el correcto?", file=sys.stderr)
     pendientes = sum(1 for d in decisiones.values() if d is None)
     print(f"{len(lectura.sesiones)} sesiones, {len(filas)} nombres distintos, {pendientes} pendientes, "
           f"{len(lectura.avisos)} avisos.")
     print(f"Revisa {args.salida / 'informe.md'} y completa {ruta_nombres}.")
     if pendientes == 0 and not errores:
         print("Todo asignado: ya puedes ejecutar `cargar`.")
+    return 0
+
+
+def _entrar(args) -> "loader.ApiHttp":
+    api = loader.ApiHttp(args.api)
+    usuario = args.usuario or input("Usuario: ").strip()
+    contrasena = os.environ.get("GYMAPP_CONTRASENA") or getpass.getpass("Contraseña: ")
+    print(f"Entrando en {args.api} (si el servidor estaba dormido puede tardar ~1 min)...")
+    api.entrar(usuario, contrasena)
+    return api
+
+
+def deshacer(args) -> int:
+    """Borra sólo las sesiones que creó el importador (ver ``loader.es_importada``).
+    No depende de sesiones.json: sirve aunque se haya vuelto a analizar con otro año."""
+    try:
+        api = _entrar(args)
+        todas = api.listar_sesiones()
+    except loader.ErrorLogin as e:
+        print(f"No se ha podido entrar: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"No se puede conectar con {args.api}: {e}", file=sys.stderr)
+        return 1
+    importadas = sorted((s for s in todas if loader.es_importada(s)), key=lambda s: s["startedAt"])
+    if not importadas:
+        print(f"No hay sesiones importadas que borrar ({len(todas)} sesiones en total, ninguna del importador).")
+        return 0
+    print(f"{len(importadas)} sesiones importadas, del {importadas[0]['startedAt'][:10]} "
+          f"al {importadas[-1]['startedAt'][:10]}. Se conservan las otras {len(todas) - len(importadas)} "
+          f"(las apuntadas desde la app).")
+    if not args.si and input("¿Borrarlas? Escribe 'si' para confirmar: ").strip().lower() not in ("si", "sí"):
+        print("No se ha borrado nada.")
+        return 1
+    for n, s in enumerate(importadas, start=1):
+        api.borrar_sesion(s["id"])
+        if n % 25 == 0 or n == len(importadas):
+            print(f"{n}/{len(importadas)} sesiones borradas")
     return 0
 
 
@@ -90,12 +141,8 @@ def cargar(args, cat: catalog.Catalogo) -> int:
         posiciones = {e.nombre: i for i, e in enumerate(cat.ejercicios, start=1)}
         ids = {n: posiciones[n] for n in nombres}
     else:
-        api = loader.ApiHttp(args.api)
         try:
-            usuario = args.usuario or input("Usuario: ").strip()
-            contrasena = os.environ.get("GYMAPP_CONTRASENA") or getpass.getpass("Contraseña: ")
-            print(f"Entrando en {args.api} (si el servidor estaba dormido puede tardar ~1 min)...")
-            api.entrar(usuario, contrasena)
+            api = _entrar(args)
             ids, faltan = loader.resolver_ids(api, nombres)
         except loader.ErrorLogin as e:
             print(f"No se ha podido entrar: {e}", file=sys.stderr)
