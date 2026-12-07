@@ -18,6 +18,8 @@ app:
     id: ${APP_OWNER_ID:5a1e0000-0000-4000-8000-000000000001}
     email: ${APP_OWNER_EMAIL:yo@gymapp.local}
     display-name: ${APP_OWNER_NAME:Yo}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:}   # sólo si la PWA vive en otro dominio
 
 ---
 # Perfil demo: carga datos ficticios y la API muestra al usuario demo.
