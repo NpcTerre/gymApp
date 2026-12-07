@@ -32,22 +32,60 @@ class Api(Protocol):
     def guardar_sesion(self, sesion: dict) -> None: ...
 
 
+COOKIE_SESION = "gymapp_session"
+
+
+class ErrorLogin(RuntimeError):
+    pass
+
+
 class ApiHttp:
-    """Cliente mínimo con la biblioteca estándar (sin dependencias)."""
+    """Cliente mínimo con la biblioteca estándar (sin dependencias).
+
+    La API exige sesión: ``entrar()`` hace el mismo login que la PWA y guarda
+    el token que el servidor pone en la cookie. Después se manda en la
+    cabecera ``Authorization: Bearer``, que el backend también acepta.
+    """
 
     def __init__(self, base: str, timeout: float = 15):
         self.base = base.rstrip("/")
         self.timeout = timeout
+        self.token: str | None = None
+
+    def entrar(self, usuario: str, contrasena: str, timeout: float = 120) -> None:
+        # timeout largo: en el plan gratuito el servidor puede estar dormido (~1 min en arrancar)
+        datos = json.dumps({"username": usuario, "password": contrasena}).encode()
+        req = urllib.request.Request(self.base + "/api/auth/login", data=datos, method="POST",
+                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                cookies = r.headers.get_all("Set-Cookie") or []
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                raise ErrorLogin("Usuario o contraseña incorrectos") from e
+            if e.code == 429:
+                raise ErrorLogin(f"Demasiados intentos; espera {e.headers.get('Retry-After', '?')} s") from e
+            raise ErrorLogin(f"Login -> HTTP {e.code}") from e
+        for c in cookies:
+            nombre, _, resto = c.partition("=")
+            if nombre.strip() == COOKIE_SESION:
+                self.token = resto.split(";", 1)[0]
+                return
+        raise ErrorLogin("El servidor no ha devuelto la sesión")
 
     def _peticion(self, metodo: str, ruta: str, cuerpo: dict | None = None):
         datos = None if cuerpo is None else json.dumps(cuerpo).encode()
-        req = urllib.request.Request(self.base + ruta, data=datos, method=metodo,
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+        cabeceras = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.token:
+            cabeceras["Authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(self.base + ruta, data=datos, method=metodo, headers=cabeceras)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 contenido = r.read()
         except urllib.error.HTTPError as e:
             detalle = e.read().decode(errors="replace")[:300]
+            if e.code == 401:
+                raise ErrorLogin(f"{metodo} {ruta} -> 401: falta iniciar sesión o ha caducado") from e
             raise RuntimeError(f"{metodo} {ruta} -> HTTP {e.code}: {detalle}") from e
         return json.loads(contenido) if contenido else None
 
