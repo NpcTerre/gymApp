@@ -97,6 +97,8 @@ class _FakeBackend(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._autorizado():
             return
+        if urlparse(self.path).path == "/api/sessions":
+            return self._json(200, list(self.sesiones.values()))
         q = parse_qs(urlparse(self.path).query)["q"][0]
         i = self.ejercicios.get(q)
         self._json(200, [] if i is None else [{"exerciseId": i, "name": q, "score": 1.0}])
@@ -123,6 +125,13 @@ class _FakeBackend(BaseHTTPRequestHandler):
         self.peticiones.append(("PUT", self.path, cuerpo))
         self._json(200, cuerpo)
 
+    def do_DELETE(self):
+        if not self._autorizado():
+            return
+        self.peticiones.append(("DELETE", self.path, None))
+        self.sesiones.pop(self.path.rsplit("/", 1)[1], None)
+        self._json(204)
+
     def log_message(self, *args):
         pass
 
@@ -130,6 +139,7 @@ class _FakeBackend(BaseHTTPRequestHandler):
 @pytest.fixture
 def backend():
     _FakeBackend.peticiones = []
+    _FakeBackend.sesiones = {}
     servidor = HTTPServer(("127.0.0.1", 0), _FakeBackend)
     hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
     hilo.start()
@@ -176,3 +186,33 @@ def test_mismo_mote_en_dos_rutinas(cat):
     # "multi" es ambiguo: no se aprende como alias. "uni" significa lo mismo en las dos: sí.
     assert plan.alias == [("uni", "Extensión de tríceps en polea")]
     assert plan.sesiones[0]["id"] != str(loader.id_sesion(date(2024, 2, 1)))  # el id incluye la rutina
+
+
+def test_solo_se_consideran_importadas_las_del_importador(cat):
+    plan = loader.planificar(*preparar(cat, NOTAS, {"pres banca": "ok", "abs bici": "ignorar"}), time(19, 0), MADRID)
+    [importada] = plan.sesiones
+    assert loader.es_importada(importada)
+    import uuid as _uuid
+    desde_app = dict(importada, id=str(_uuid.uuid4()))            # la PWA genera UUID v4
+    assert not loader.es_importada(desde_app)
+    copiada_a_mano = dict(importada, notes="Pecho, buen día")       # v5 pero sin la marca
+    assert not loader.es_importada(copiada_a_mano)
+    assert not loader.es_importada({"id": "no-es-uuid", "notes": loader.MARCA_IMPORTADA})
+
+
+def test_deshacer_borra_solo_lo_importado(cat, backend, monkeypatch, capsys):
+    from gymimport.cli import main
+    import uuid as _uuid
+    plan = loader.planificar(*preparar(cat, NOTAS, {"pres banca": "ok", "abs bici": "ignorar"}), time(19, 0), MADRID)
+    [importada] = plan.sesiones
+    de_la_app = {"id": str(_uuid.uuid4()), "startedAt": "2026-12-01T18:00:00Z", "notes": None, "exercises": []}
+    _FakeBackend.sesiones = {importada["id"]: importada, de_la_app["id"]: de_la_app}
+    monkeypatch.setenv("GYMAPP_CONTRASENA", "secreta")
+
+    monkeypatch.setattr("builtins.input", lambda _: "no")
+    assert main(["deshacer", "--api", backend, "--usuario", "daniel"]) == 1
+    assert len(_FakeBackend.sesiones) == 2
+
+    assert main(["deshacer", "--api", backend, "--usuario", "daniel", "--si"]) == 0
+    assert list(_FakeBackend.sesiones) == [de_la_app["id"]]
+    assert "Se conservan las otras 1" in capsys.readouterr().out

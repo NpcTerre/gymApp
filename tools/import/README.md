@@ -28,6 +28,24 @@ python -m gymimport cargar --api http://localhost:8080 --usuario dev        # lo
 python -m gymimport cargar --api https://gymapp-xxxx.onrender.com --usuario daniel   # desplegada
 ```
 
+### Deshacer una importación
+
+Si algo salió mal (por ejemplo, un `--anio` equivocado), `deshacer` borra del
+backend **sólo** las sesiones que creó el importador y deja intactas las que
+apuntaste desde la app:
+
+```bash
+python -m gymimport deshacer --api https://gymapp-xxxx.onrender.com --usuario daniel
+python -m gymimport analizar ~/Descargas/notas --anio 2024   # corregido
+python -m gymimport cargar --api https://gymapp-xxxx.onrender.com --usuario daniel
+```
+
+Una sesión cuenta como importada sólo si cumple las dos cosas: su id es un
+UUID v5 (los que genera el importador; la app usa v4 aleatorios) y sus notas
+empiezan por "Importada de las notas antiguas". Antes de borrar dice cuántas
+son y entre qué fechas, y pide confirmación. No depende de `sesiones.json`,
+así que funciona aunque ya hayas vuelto a analizar con otro año.
+
 `datos-privados/` está en `.gitignore`: tus notas y lo que se genera a partir
 de ellas nunca se suben al repositorio. Para probar sin datos reales está
 [`ejemplos/notas_ficticias.txt`](ejemplos/notas_ficticias.txt).
