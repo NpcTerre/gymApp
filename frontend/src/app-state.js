@@ -148,8 +148,14 @@ export function useAppState() {
       : e)));
   }, [outbox]);
 
+  /** Encola cualquier otra operación (p. ej. medidas corporales) y la intenta enviar. */
+  const queue = useCallback((op) => {
+    outbox.enqueue(op);
+    outbox.flush();
+  }, [outbox]);
+
   return {
-    draft, setDraft, finishDraft, discardDraft,
+    draft, setDraft, finishDraft, discardDraft, queue,
     history, catalog, online, sync, loading, learnAlias, refresh,
     dismissFailed: outbox.dismissFailed,
   };
