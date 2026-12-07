@@ -5,7 +5,7 @@ analizar la progresión: 1RM estimado, volumen semanal por músculo, medidas
 corporales y, más adelante, cómo influyen el sueño, el estrés y los exámenes en
 el rendimiento.
 
-> Estado: modelo de datos y API del MVP. La PWA llega en el siguiente paso.
+> Estado: MVP. API + PWA para apuntar series en segundos, también sin cobertura.
 
 ## El problema
 
@@ -20,6 +20,12 @@ sacar métricas. Esta app separa **qué ejercicio** (catálogo con alias), **có
 lo hice** (una fila por serie) y **cómo lo escribo** (un parser que entiende esa
 notación rápida).
 
+<p>
+  <img src="docs/img/registro.png" width="240" alt="Registro de series: plan de la última vez y un toque por serie">
+  <img src="docs/img/texto-rapido.png" width="240" alt="Entrada rápida con la notación del bloc de notas">
+  <img src="docs/img/progreso.png" width="240" alt="Progresión del 1RM estimado de un ejercicio">
+</p>
+
 ## Stack
 
 | Parte | Tecnología |
@@ -27,7 +33,7 @@ notación rápida).
 | API | Java 21, Spring Boot 4, Spring Data JPA, JdbcClient |
 | Base de datos | PostgreSQL 17, migraciones con Flyway, `pg_trgm` + `unaccent` |
 | Tests | JUnit 5, Testcontainers (PostgreSQL real), MockMvc |
-| Frontend (próximo) | PWA instalable con registro offline |
+| PWA | Preact + Vite, service worker propio, cola offline, gráficas SVG, Vitest |
 | Importador | Python 3 sin dependencias ([`tools/import`](tools/import)) |
 
 ## Arrancar en local
@@ -42,14 +48,27 @@ cd backend
 ./mvnw verify                             # tests (levanta su propio PostgreSQL)
 ```
 
+Y la PWA, en otra terminal (requiere Node 20+):
+
+```bash
+cd frontend
+npm install
+npm run dev                               # http://localhost:5173 (reenvía /api al backend)
+npm test
+```
+
+Detalles y decisiones de la PWA (registro en un toque, offline, cola de envíos)
+en [docs/pwa.md](docs/pwa.md).
+
 Variables de entorno: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_OWNER_ID`,
-`APP_OWNER_EMAIL`, `APP_OWNER_NAME`.
+`APP_OWNER_EMAIL`, `APP_OWNER_NAME` y `APP_CORS_ORIGINS` (sólo si la PWA se sirve desde otro dominio).
 
 ## API
 
 | Método | Ruta | Para qué |
 |---|---|---|
 | GET | `/api/exercises?q=press plano` | Autocompletado (exacto por alias, si no difuso). Sin `q`: recientes |
+| GET | `/api/exercises/catalog` | Catálogo completo con alias (la PWA lo guarda para buscar sin conexión) |
 | POST | `/api/exercises/{id}/aliases` | Confirmar que un texto es ese ejercicio: se aprende el alias |
 | POST | `/api/quick-log/parse` | Texto rápido → series + ejercicio sugerido |
 | PUT | `/api/sessions/{id}` | Guardar la sesión completa (idempotente, apto para cola offline) |
@@ -98,7 +117,7 @@ con datos ficticios.
 ## Hoja de ruta
 
 - [x] Modelo de datos, catálogo y API del MVP
-- [ ] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
+- [x] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
 - [x] Importar las notas antiguas del bloc de notas ([`tools/import`](tools/import))
 - [ ] Sugerencias de carga (doble progresión), objetivos de volumen por músculo
 - [ ] Check-in diario y medidas corporales en la PWA

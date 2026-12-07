@@ -55,6 +55,16 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void fullCatalogIncludesAliasesForOfflineSearch() {
+        assertThat(mvc.get().uri("/api/exercises/catalog"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.length()", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.intValue()).isGreaterThanOrEqualTo(60)))
+            .hasPathSatisfying("$[?(@.name == 'Press banca con barra')].aliases[*]",
+                    v -> v.assertThat().asArray().contains("press plano libre"));
+    }
+
+    @Test
     void learnedAliasBecomesAnExactMatch() {
         long rowId = exerciseId("Remo en polea baja");
 
