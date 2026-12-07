@@ -28,6 +28,7 @@ notación rápida).
 | Base de datos | PostgreSQL 17, migraciones con Flyway, `pg_trgm` + `unaccent` |
 | Tests | JUnit 5, Testcontainers (PostgreSQL real), MockMvc |
 | Frontend (próximo) | PWA instalable con registro offline |
+| Importador | Python 3 sin dependencias ([`tools/import`](tools/import)) |
 
 ## Arrancar en local
 
@@ -71,6 +72,13 @@ curl z 30-10 rpe8                     RPE 8 = RIR 2
 
 Lo que no entiende lo devuelve como aviso en vez de descartarlo.
 
+## Importar las notas antiguas
+
+[`tools/import`](tools/import) lee el texto del bloc de notas, detecta fechas y
+ejercicios con la misma gramática que la app, sugiere el ejercicio del catálogo
+para cada nombre distinto y genera una tabla para asignar los dudosos una sola
+vez. Después carga las sesiones con la API.
+
 ## Modelo de datos
 
 Diagrama y decisiones de diseño en [docs/modelo-datos.md](docs/modelo-datos.md).
@@ -90,7 +98,7 @@ con datos ficticios.
 
 - [x] Modelo de datos, catálogo y API del MVP
 - [ ] PWA: registrar una serie en menos de 10 s, "repetir sesión", gráfica de progresión, offline
-- [ ] Importar las notas antiguas del bloc de notas (Python)
+- [x] Importar las notas antiguas del bloc de notas ([`tools/import`](tools/import))
 - [ ] Sugerencias de carga (doble progresión), objetivos de volumen por músculo
 - [ ] Check-in diario y medidas corporales en la PWA
 - [ ] Calendario (iCal): horas de estudio, exámenes, días cargados

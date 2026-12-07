@@ -1,0 +1,46 @@
+import pytest
+
+from gymimport import catalog
+from gymimport.catalog import normalizar, similitud
+
+
+@pytest.fixture(scope="module")
+def cat():
+    return catalog.cargar_sql()
+
+
+def test_normaliza_como_gym_normalize():
+    assert normalizar("  Jalón  al PECHO!! ") == "jalon al pecho"
+    assert normalizar("Extensión de tríceps (polea)") == "extension de triceps polea"
+
+
+def test_similitud_como_pg_trgm():
+    # Ejemplo de la documentación de PostgreSQL: similarity('word', 'two words') = 0.363636
+    assert similitud("word", "two words") == pytest.approx(0.363636, abs=1e-6)
+    assert similitud("press banca", "press banca") == 1.0
+    assert similitud("", "banca") == 0.0
+
+
+def test_lee_el_catalogo_de_la_migracion(cat):
+    assert len(cat.ejercicios) >= 60
+    banca = cat.exacto("press plano libre")
+    assert banca.nombre == "Press banca con barra"
+    assert banca.musculo == "pecho"
+    assert "bench" in banca.alias
+
+
+def test_busqueda_exacta_sin_tildes_ni_mayusculas(cat):
+    [c] = cat.buscar("JALON AL PECHO")
+    assert c.exacta
+    assert c.ejercicio.nombre == "Jalón al pecho"
+
+
+def test_busqueda_difusa_tolera_erratas(cat):
+    candidatos = cat.buscar("pres plano libr")
+    assert candidatos[0].ejercicio.nombre == "Press banca con barra"
+    assert not candidatos[0].exacta
+    assert candidatos == sorted(candidatos, key=lambda c: -c.puntuacion)
+
+
+def test_sin_parecido_no_sugiere_nada(cat):
+    assert cat.buscar("abs bici") == []
