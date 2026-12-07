@@ -52,6 +52,9 @@ SELECT pg_temp.seed_exercise('Press militar en multipower', 'multipower', 'empuj
 SELECT pg_temp.seed_exercise('Press declinado en máquina', 'maquina', 'empuje_horizontal', 'externa', false,
     'pecho', '{triceps}',
     '{press declinado maquina,maquina pecho bajo,pecho bajo maquina,press pecho inferior,pecho inferior maquina}');
+SELECT pg_temp.seed_exercise('Press inclinado en máquina', 'maquina', 'empuje_horizontal', 'externa', false,
+    'pecho', '{deltoide_anterior,triceps}',
+    '{press inclinado maquina,maquina pecho superior,pecho superior maquina,inclinado maquina}');
 SELECT pg_temp.seed_exercise('Elevaciones laterales en máquina', 'maquina', 'aislamiento', 'externa', false,
     'deltoide_lateral', '{}',
     '{laterales maquina,lateral maquina,maquina laterales,maquina lateral,elevaciones laterales maquina}');
@@ -64,6 +67,12 @@ SELECT pg_temp.seed_exercise('Pájaros en polea', 'polea', 'aislamiento', 'exter
 SELECT pg_temp.seed_exercise('Curl bayesiano en polea', 'polea', 'aislamiento', 'externa', true,
     'biceps', '{}',
     '{curl bayesiano,bayesiano,bayesian,bayesian curl,curl bayesian}');
+SELECT pg_temp.seed_exercise('Curl invertido en polea', 'polea', 'aislamiento', 'externa', false,
+    'biceps', '{antebrazo}',
+    '{curl invertido,curl prono,curl invertido polea,curl prono polea}');
+SELECT pg_temp.seed_exercise('Remo en multipower', 'multipower', 'traccion_horizontal', 'externa', false,
+    'dorsal', '{espalda_alta,biceps}',
+    '{remo multipower,remo smith,remo supino multipower}');
 SELECT pg_temp.seed_exercise('Curl martillo en polea', 'polea', 'aislamiento', 'externa', false,
     'biceps', '{antebrazo}',
     '{martillo polea,martillo cuerda,curl martillo polea,curl martillo cuerda}');
