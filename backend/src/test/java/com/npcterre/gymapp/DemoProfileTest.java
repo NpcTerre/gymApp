@@ -54,5 +54,17 @@ class DemoProfileTest {
             .hasStatusOk()
             .bodyJson()
             .hasPathSatisfying("$.exercises.length()", v -> v.assertThat().isEqualTo(5));
+
+        // pesajes 3 veces por semana durante 12 semanas y cinta métrica cada dos
+        assertThat(mvc.get().uri("/api/body/measurements").param("days", "120"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(36))
+            .hasPathSatisfying("$[?(@.waistCm > 0)].waistCm", v -> v.assertThat().asArray().hasSize(6));
+
+        assertThat(mvc.get().uri("/api/body/relative-strength").param("weeks", "12"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$[0].ratio", v -> v.assertThat().isNotNull());
     }
 }
