@@ -104,7 +104,7 @@ class Catalogo:
         return sorted(mejores.values(), key=lambda c: (-c.puntuacion, c.ejercicio.nombre))[:limite]
 
 
-_LLAMADA = re.compile(r"SELECT\s+pg_temp\.(seed_exercise|add_aliases)\((.*?)\);", re.S)
+_LLAMADA = re.compile(r"SELECT\s+pg_temp\.(seed_exercise|add_aliases|move_aliases)\((.*?)\);", re.S)
 _LITERAL = re.compile(r"'((?:[^']|'')*)'")
 
 
@@ -120,8 +120,9 @@ def _version(ruta: Path) -> tuple[int, ...]:
 def cargar_sql(ruta: Path = MIGRACIONES) -> Catalogo:
     """Lee el catálogo de las migraciones (una carpeta o un fichero), en orden
     de versión: ``seed_exercise(nombre, material, patrón, carga, unilateral,
-    primario, secundarios, alias)`` crea un ejercicio y ``add_aliases(nombre,
-    alias)`` le añade alias."""
+    primario, secundarios, alias)`` crea un ejercicio, ``add_aliases(nombre,
+    alias)`` le añade alias y ``move_aliases(origen, destino, alias)`` los
+    pasa de un ejercicio a otro."""
     ruta = Path(ruta)
     ficheros = sorted(ruta.glob("V*__*.sql"), key=_version) if ruta.is_dir() else [ruta]
     ejercicios: dict[str, Ejercicio] = {}
@@ -137,6 +138,19 @@ def cargar_sql(ruta: Path = MIGRACIONES) -> Catalogo:
                     raise ValueError(f"{f.name}: add_aliases de un ejercicio que no existe: {nombre}")
                 e = ejercicios[nombre]
                 ejercicios[nombre] = Ejercicio(e.nombre, e.material, e.musculo, e.alias + _array(alias))
+            elif funcion == "move_aliases" and len(literales) == 3:
+                origen, destino, alias = literales
+                for n in (origen, destino):
+                    if n not in ejercicios:
+                        raise ValueError(f"{f.name}: move_aliases de un ejercicio que no existe: {n}")
+                mover = {normalizar(a) for a in _array(alias)}
+                o, d = ejercicios[origen], ejercicios[destino]
+                if not mover <= {normalizar(a) for a in o.alias}:
+                    raise ValueError(f"{f.name}: move_aliases de alias que {origen} no tiene: {alias}")
+                ejercicios[origen] = Ejercicio(o.nombre, o.material, o.musculo,
+                                               tuple(a for a in o.alias if normalizar(a) not in mover))
+                ejercicios[destino] = Ejercicio(d.nombre, d.material, d.musculo,
+                                                d.alias + tuple(a for a in _array(alias)))
     if not ejercicios:
         raise ValueError(f"No se ha encontrado ningún ejercicio en {ruta}")
     return Catalogo(list(ejercicios.values()))

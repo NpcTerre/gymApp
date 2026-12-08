@@ -55,3 +55,15 @@ def test_lee_las_migraciones_en_orden(cat):
     assert cat.exacto("katana").nombre == "Extensión de tríceps katana en polea"      # V4: ejercicio nuevo
     assert cat.exacto("posterior máquina").nombre == "Contractora inversa"           # V4: alias nuevo
     assert cat.exacto("pec deck inverso").nombre == "Contractora inversa"            # V2 se conserva
+
+
+def test_move_aliases_pasa_el_alias_de_un_ejercicio_a_otro(cat):
+    # V7: "remo hammer" deja de ser el remo en máquina genérico (de placas)
+    assert cat.exacto("remo hammer").nombre == "Remo iso-lateral en máquina de discos"
+    assert "remo hammer" not in cat.exacto("remo maquina").alias
+    assert cat.exacto("remo maquina").nombre == "Remo en máquina"
+
+
+def test_triceps_a_una_mano_separado_del_bilateral(cat):
+    assert cat.exacto("triceps unilateral").nombre == "Extensión de tríceps en polea a una mano"
+    assert cat.exacto("tríceps polea").nombre == "Extensión de tríceps en polea"

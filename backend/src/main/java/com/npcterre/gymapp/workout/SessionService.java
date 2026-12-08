@@ -16,16 +16,19 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.npcterre.gymapp.catalog.Exercise;
 import com.npcterre.gymapp.catalog.ExerciseRepository;
+import com.npcterre.gymapp.training.GymService;
 
 @Service
 public class SessionService {
 
     private final WorkoutSessionRepository sessions;
     private final ExerciseRepository exercises;
+    private final GymService gyms;
 
-    public SessionService(WorkoutSessionRepository sessions, ExerciseRepository exercises) {
+    public SessionService(WorkoutSessionRepository sessions, ExerciseRepository exercises, GymService gyms) {
         this.sessions = sessions;
         this.exercises = exercises;
+        this.gyms = gyms;
     }
 
     /**
@@ -48,7 +51,8 @@ public class SessionService {
                 sessions.flush();
                 return existing;
             })
-            .orElseGet(() -> new WorkoutSession(dto.id(), userId));
+            // Una sesión nueva se guarda en el gimnasio actual; al reenviarla lo conserva.
+            .orElseGet(() -> new WorkoutSession(dto.id(), userId, gyms.currentGymId(userId).orElse(null)));
 
         session.update(dto.label(), dto.startedAt(), dto.endedAt(), dto.sessionRpe(), dto.notes());
         for (SessionDto.ExerciseEntry entry : dto.exercises()) {
