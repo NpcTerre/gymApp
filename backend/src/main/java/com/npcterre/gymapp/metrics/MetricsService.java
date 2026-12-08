@@ -85,11 +85,14 @@ public class MetricsService {
         return new MuscleVolume(settings.goal(userId).code(), weekStarts, muscles);
     }
 
-    /** Récords de cada ejercicio: mejor 1RM estimado, serie más pesada y sesión con más volumen. */
+    /**
+     * Récords de cada ejercicio: mejor 1RM estimado, serie más pesada y sesión con más volumen.
+     * En poleas, máquinas y multipower sólo cuentan las sesiones del gimnasio actual.
+     */
     public List<ExerciseRecords> records(UUID userId) {
         return jdbc.sql("""
                 WITH eff AS (
-                    SELECT * FROM v_set_metrics WHERE user_id = :user AND is_effective
+                    SELECT * FROM v_set_metrics WHERE user_id = :user AND is_effective AND comparable_here
                 ),
                 best_e1rm AS (
                     SELECT DISTINCT ON (exercise_id) exercise_id, e1rm_kg, weight_kg, reps, local_day
@@ -103,7 +106,7 @@ public class MetricsService {
                 ),
                 sessions AS (
                     SELECT exercise_id, local_day, started_at, best_e1rm_kg, volume_kg
-                    FROM v_exercise_progression WHERE user_id = :user AND effective_sets > 0
+                    FROM v_exercise_progression WHERE user_id = :user AND effective_sets > 0 AND comparable_here
                 ),
                 best_volume AS (
                     SELECT DISTINCT ON (exercise_id) exercise_id, volume_kg, local_day
@@ -132,13 +135,13 @@ public class MetricsService {
             .list();
     }
 
-    /** Récords por repeticiones: el mayor peso movido para al menos N repeticiones. */
+    /** Récords por repeticiones: el mayor peso movido para al menos N repeticiones (mismo criterio de gimnasio). */
     public List<RepRecord> repRecords(UUID userId, long exerciseId) {
         return jdbc.sql("""
                 SELECT DISTINCT ON (r.reps) r.reps, m.weight_kg, m.reps AS done_reps, m.local_day
                 FROM unnest(ARRAY[1, 3, 5, 8, 10, 12, 15]) AS r(reps)
                 JOIN v_set_metrics m ON m.reps >= r.reps
-                WHERE m.user_id = :user AND m.exercise_id = :exercise AND m.is_effective
+                WHERE m.user_id = :user AND m.exercise_id = :exercise AND m.is_effective AND m.comparable_here
                 ORDER BY r.reps, m.weight_kg DESC, m.reps DESC, m.local_day
                 """)
             .param("user", userId)

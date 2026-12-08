@@ -57,6 +57,7 @@ export function ExercisePicker({ app, title = 'Añadir ejercicio', onPick, onClo
           <li key={e.exerciseId}>
             <button type="button" onClick={() => pick(e, false)}>
               <strong>{e.name}</strong>
+              {e.warmup && <small class="tag tag-warmup">calentamiento</small>}
               {query.trim() && normalize(e.matchedAlias) !== normalize(e.name) && (
                 <small> · “{e.matchedAlias}”</small>
               )}

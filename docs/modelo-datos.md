@@ -54,8 +54,14 @@ cuando escribes algo nuevo y confirmas la sugerencia, se guarda como alias
 `aprendido` tuyo.
 
 **Movimiento + material = ejercicio distinto.** Press banca con barra y en
-multipower son dos ejercicios porque sus pesos no son comparables. Detalles
-como el agarre se pueden añadir más adelante como atributo.
+multipower son dos ejercicios porque sus pesos no son comparables. Lo mismo
+con una máquina de placas y una de discos (`maquina` / `maquina_discos`), o
+con la versión a una mano y la bilateral de un ejercicio de polea.
+
+**Los kilos de polea y máquina dependen del gimnasio.** Cada sesión guarda su
+gimnasio (`workout_session.gym_id`) y el usuario tiene uno actual. En esos
+materiales las sugerencias y récords sólo usan sesiones del gimnasio actual;
+el historial se conserva entero.
 
 **Una fila por serie.** `40-10/50-8/45-8` se convierte en tres filas. El 1RM
 estimado, el volumen y la progresión salen de una consulta, sin trocear

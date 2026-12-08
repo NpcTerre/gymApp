@@ -41,6 +41,10 @@ public class Exercise {
     @Column(name = "owner_id")
     private UUID ownerId;
 
+    /** Calentamiento o prevención (manguito rotador...): no cuenta en volumen, récords ni sugerencias. */
+    @Column(name = "is_warmup")
+    private boolean warmup;
+
     @ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
     @CollectionTable(name = "exercise_muscle", joinColumns = @JoinColumn(name = "exercise_id"))
     private List<MuscleTarget> muscles = new ArrayList<>();
@@ -55,6 +59,7 @@ public class Exercise {
     public String getLoadType() { return loadType; }
     public boolean isUnilateral() { return unilateral; }
     public UUID getOwnerId() { return ownerId; }
+    public boolean isWarmup() { return warmup; }
     public List<MuscleTarget> getMuscles() { return muscles; }
 
     /** Músculo trabajado y cuánto cuenta una serie para su volumen. */

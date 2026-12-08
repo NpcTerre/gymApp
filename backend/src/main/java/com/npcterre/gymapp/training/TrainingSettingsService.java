@@ -81,7 +81,7 @@ public class TrainingSettingsService {
             .stream()
             .collect(Collectors.toMap(MuscleTarget::muscleCode, Function.identity()));
 
-        return jdbc.sql("SELECT code, name, body_region FROM muscle ORDER BY body_region DESC, name")
+        return jdbc.sql("SELECT code, name, body_region FROM muscle WHERE tracks_volume ORDER BY body_region DESC, name")
             .query((rs, i) -> custom.getOrDefault(rs.getString("code"),
                     new MuscleTarget(rs.getString("code"), rs.getString("name"), rs.getString("body_region"),
                             goal.minWeeklySets(), goal.maxWeeklySets(), false)))
@@ -156,7 +156,7 @@ public class TrainingSettingsService {
     }
 
     private void requireMuscle(String code) {
-        Optional<String> found = jdbc.sql("SELECT code FROM muscle WHERE code = :code").param("code", code)
+        Optional<String> found = jdbc.sql("SELECT code FROM muscle WHERE code = :code AND tracks_volume").param("code", code)
             .query(String.class).optional();
         if (found.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Músculo desconocido");

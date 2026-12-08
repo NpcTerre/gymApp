@@ -13,6 +13,11 @@ export const GOALS = [
 
 export const AREA_LABELS = { hombro: 'Hombro', rodilla: 'Rodilla', lumbar: 'Lumbar', codo: 'Codo' };
 
+/** Gimnasio actual de los ajustes (/api/training/settings), o null. */
+export function currentGym(settings) {
+  return settings?.gyms?.find((g) => g.current) ?? null;
+}
+
 export const ACTIONS = {
   SUBIR: { icon: '↑', label: 'Subir', cls: 'up' },
   MANTENER: { icon: '=', label: 'Mantener', cls: 'same' },

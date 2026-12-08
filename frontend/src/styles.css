@@ -288,3 +288,16 @@ tr.clickable { cursor: pointer; }
 .measure-help summary { cursor: pointer; color: var(--accent); min-height: 36px; display: flex; align-items: center; }
 .measure-help ul { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--text-2); }
 .danger-link { color: var(--danger) !important; }
+
+/* Gimnasio actual */
+.goal-btn + .goal-btn { margin-top: 0.4rem; }
+.field { display: block; margin-top: 0.6rem; }
+.field > span { display: block; font-size: 0.85rem; color: var(--text-2); margin-bottom: 0.25rem; }
+.field input[type='date'] {
+  width: 100%; padding: 0.6rem 0.75rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: inherit;
+}
+.gym-list { list-style: none; padding: 0; margin: 0.6rem 0; }
+.gym-list li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+.gym-list small { color: var(--text-2); }
+.tag-warmup { margin-left: 0.4rem; font-weight: 500; }

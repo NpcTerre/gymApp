@@ -159,6 +159,73 @@ class TrainingIntegrationTest {
             .hasPathSatisfying("$[?(@.reps == 12)]", v -> v.assertThat().asArray().isEmpty());
     }
 
+    @Test
+    void elCalentamientoDelManguitoRotadorNoCuentaEnVolumenRecordsNiSugerencias() {
+        long ex = exerciseId("Rotación externa en polea");
+        saveSession(ex, Instant.now().minus(2, ChronoUnit.HOURS), "5", 15, 3, 3);
+
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", ex)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/metrics/records"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)]".formatted(ex), v -> v.assertThat().asArray().isEmpty());
+        // El manguito rotador no tiene objetivo de series: no sale en el panel
+        assertThat(mvc.get().uri("/api/metrics/muscle-volume").param("weeks", "2"))
+            .bodyJson()
+            .hasPathSatisfying("$.muscles[?(@.muscleCode == 'manguito_rotador')]", v -> v.assertThat().asArray().isEmpty());
+        assertThat(mvc.get().uri("/api/exercises/catalog"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)].warmup".formatted(ex), v -> v.assertThat().asArray().containsExactly(true));
+        assertThat(mvc.get().uri("/api/exercises").param("q", "infraespinoso"))
+            .bodyJson()
+            .hasPathSatisfying("$[0].exerciseId", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.longValue()).isEqualTo(ex)));
+    }
+
+    @Test
+    void alCambiarDeGimnasioPoleasYMaquinasEmpiezanDeCeroPeroLaBarraNo() {
+        long polea = exerciseId("Jalón al pecho a una mano en polea");
+        long barra = exerciseId("Curl de muñeca con barra");
+        saveSession(polea, Instant.now().minus(5, ChronoUnit.DAYS), "40", 10, 2, 3);
+        saveSession(barra, Instant.now().minus(5, ChronoUnit.DAYS), "30", 12, 2, 3);
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", polea)).hasStatusOk();
+
+        assertThat(mvc.put().uri("/api/training/gym").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Fitness Park Parquesur\"}"))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.gyms[?(@.current == true)].name", v -> v.assertThat().asArray().containsExactly("Fitness Park Parquesur"));
+
+        // La polea del gimnasio anterior ya no es referencia; la barra sí
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", polea)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", barra)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/metrics/records"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)]".formatted(polea), v -> v.assertThat().asArray().isEmpty());
+        // ...pero el historial sigue ahí
+        assertThat(mvc.get().uri("/api/metrics/progression/{id}", polea))
+            .hasStatusOk();
+
+        // Una sesión nueva se guarda en el gimnasio actual y vuelve a haber sugerencia
+        saveSession(polea, Instant.now().minus(1, ChronoUnit.HOURS), "30", 10, 2, 3);
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", polea))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.previousWeightKg", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.doubleValue()).isEqualTo(30.0)));
+
+        // Con "desde", lo apuntado ese día o después pasa al gimnasio indicado (aquí, todo el test)
+        String since = java.time.LocalDate.now().minusDays(10).toString();
+        assertThat(mvc.put().uri("/api/training/gym").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"fitness park  parquesur\", \"since\": \"%s\"}".formatted(since)))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.gyms[?(@.name == 'Fitness Park Parquesur')]", v -> v.assertThat().asArray().hasSize(1));
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", polea))
+            .bodyJson()
+            .hasPathSatisfying("$.previousWeightKg", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.doubleValue()).isEqualTo(30.0)));
+
+        assertThat(mvc.put().uri("/api/training/gym").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \" \"}"))
+            .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
     private void saveSession(long exerciseId, Instant startedAt, String weight, int reps, Integer rir, int sets) {
         UUID id = UUID.randomUUID();
         StringBuilder setsJson = new StringBuilder();

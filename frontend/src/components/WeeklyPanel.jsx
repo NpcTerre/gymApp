@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { apiGet } from '../api.js';
 import { formatShortDate } from '../format.js';
 import {
-  ACTIONS, AREA_LABELS, GOALS, lastActiveWeek, suggestionText, volumeRows, volumeSummary,
+  ACTIONS, AREA_LABELS, GOALS, currentGym, lastActiveWeek, suggestionText, volumeRows, volumeSummary,
 } from '../insights.js';
+import { isoDay } from '../body.js';
 import { formatKg } from '../session.js';
 import { load, save } from '../storage.js';
 import { Sheet } from './Sheet.jsx';
@@ -80,6 +81,52 @@ function GoalSheet({ insights, onClose }) {
   );
 }
 
+/**
+ * Gimnasio actual. En poleas, máquinas y multipower los kilos cambian de un
+ * gimnasio a otro, así que las sugerencias y récords de esos ejercicios sólo
+ * miran las sesiones del gimnasio actual. El historial no se toca.
+ */
+function GymSheet({ insights, onClose }) {
+  const gyms = insights.settings?.gyms ?? [];
+  const current = currentGym(insights.settings);
+  const [name, setName] = useState(current?.name ?? '');
+  const [since, setSince] = useState('');
+  const [error, setError] = useState(null);
+  const save = () => insights.setGym(name.trim(), since)
+    .then(onClose)
+    .catch((e) => setError(e.message ?? 'No se ha podido guardar (¿sin conexión?)'));
+  return (
+    <Sheet title="Gimnasio" onClose={onClose}>
+      <p class="hint">
+        Las sesiones nuevas se guardan en el gimnasio actual. En poleas, máquinas y multipower los kilos no se
+        comparan entre gimnasios: sus sugerencias y récords empiezan de cero en el nuevo. Barra, mancuernas y
+        peso corporal siguen igual. No se borra nada del historial.
+      </p>
+      <label class="field">
+        <span>Gimnasio actual</span>
+        <input type="text" value={name} maxLength={80} placeholder="Fitness Park Parquesur" onInput={(e) => setName(e.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span>Entreno aquí desde (opcional)</span>
+        <input type="date" value={since} max={isoDay()} onInput={(e) => setSince(e.currentTarget.value)} />
+      </label>
+      <p class="hint">Con fecha, lo que ya apuntaste desde ese día pasa a este gimnasio.</p>
+      {gyms.length > 0 && (
+        <ul class="gym-list">
+          {gyms.map((g) => (
+            <li key={g.id ?? 'none'}>
+              <span>{g.name ?? 'Anterior / sin indicar'}{g.current && <small> · actual</small>}</span>
+              <small>{g.sessions} {g.sessions === 1 ? 'sesión' : 'sesiones'}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p class="error">{error}</p>}
+      <button type="button" class="primary big" disabled={!name.trim()} onClick={save}>Guardar</button>
+    </Sheet>
+  );
+}
+
 /** Lista de "próxima sesión": qué toca en cada ejercicio, lo más reciente primero. */
 export function SuggestionList({ suggestions, limit = 8, onPick }) {
   const [all, setAll] = useState(false);
@@ -137,11 +184,16 @@ export function WeeklyPanel({ app, insights, onPickExercise }) {
   const scaleMax = Math.max(20, ...rows.map((r) => Math.max(r.sets, r.max))) * 1.05;
   const goal = GOALS.find((g) => g.id === (insights.settings?.goal ?? data?.goal)) ?? GOALS[0];
   const areas = insights.settings?.carefulAreas ?? [];
+  const gym = currentGym(insights.settings);
 
   return (
     <div class="weekly">
       <button type="button" class="goal-btn" onClick={() => setSheet({ kind: 'goal' })}>
         <span>Objetivo: <strong>{goal.label}</strong>{areas.length > 0 && <small> · cuidado: {areas.map((a) => AREA_LABELS[a] ?? a).join(', ')}</small>}</span>
+        <span aria-hidden="true">⚙</span>
+      </button>
+      <button type="button" class="goal-btn" onClick={() => setSheet({ kind: 'gym' })}>
+        <span>Gimnasio: <strong>{gym?.name ?? 'sin indicar'}</strong></span>
         <span aria-hidden="true">⚙</span>
       </button>
 
@@ -183,6 +235,7 @@ export function WeeklyPanel({ app, insights, onPickExercise }) {
       <SuggestionList suggestions={insights.suggestions} onPick={onPickExercise} />
 
       {sheet?.kind === 'goal' && <GoalSheet insights={insights} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'gym' && <GymSheet insights={insights} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'target' && <TargetSheet row={sheet.row} insights={insights} onClose={() => setSheet(null)} />}
     </div>
   );

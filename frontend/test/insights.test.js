@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applySuggestion, epley, lastActiveWeek, newRecords, suggestionFor, suggestionText, volumeRows, volumeStatus,
+  applySuggestion, currentGym, epley, lastActiveWeek, newRecords, suggestionFor, suggestionText, volumeRows, volumeStatus,
   volumeSummary,
 } from '../src/insights.js';
 import { repeatFrom } from '../src/session.js';
@@ -113,5 +113,14 @@ describe('récords', () => {
     expect(newRecords([done(60, 8)], record)).toEqual([]);
     expect(newRecords([{ ...done(90, 10), done: false }], record)).toEqual([]);
     expect(newRecords([done(30, 10)], { ...record, loadType: 'corporal_lastre' })).toEqual([]);
+  });
+});
+
+describe('currentGym', () => {
+  it('devuelve el gimnasio marcado como actual o null', () => {
+    expect(currentGym(null)).toBeNull();
+    expect(currentGym({ gyms: [{ id: null, name: null, current: false }] })).toBeNull();
+    expect(currentGym({ gyms: [{ id: 1, name: 'Anterior', current: false }, { id: 2, name: 'Fitness Park', current: true }] }).name)
+      .toBe('Fitness Park');
   });
 });

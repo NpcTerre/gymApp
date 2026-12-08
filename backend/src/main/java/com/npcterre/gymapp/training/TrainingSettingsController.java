@@ -8,7 +8,9 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,10 +30,12 @@ import com.npcterre.gymapp.config.CurrentUser;
 class TrainingSettingsController {
 
     private final TrainingSettingsService settings;
+    private final GymService gyms;
     private final CurrentUser currentUser;
 
-    TrainingSettingsController(TrainingSettingsService settings, CurrentUser currentUser) {
+    TrainingSettingsController(TrainingSettingsService settings, GymService gyms, CurrentUser currentUser) {
         this.settings = settings;
+        this.gyms = gyms;
         this.currentUser = currentUser;
     }
 
@@ -40,7 +44,7 @@ class TrainingSettingsController {
     Settings get() {
         TrainingSettingsService.Profile profile = settings.profile(currentUser.id());
         return new Settings(profile.goal().code(), profile.carefulAreas(), TrainingSettingsService.CAREFUL_AREAS,
-                settings.muscleTargets(currentUser.id()));
+                settings.muscleTargets(currentUser.id()), gyms.gyms(currentUser.id()));
     }
 
     @PutMapping("/settings")
@@ -50,6 +54,22 @@ class TrainingSettingsController {
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
+        return get();
+    }
+
+    /**
+     * Gimnasio actual. Con {@code since}, las sesiones desde ese día pasan a
+     * ese gimnasio (p. ej. las apuntadas allí antes de indicarlo).
+     */
+    @PutMapping("/gym")
+    Settings setGym(@Valid @RequestBody GymRequest body) {
+        gyms.setCurrent(currentUser.id(), body.name(), body.since());
+        return get();
+    }
+
+    @DeleteMapping("/gym")
+    Settings clearGym() {
+        gyms.clearCurrent(currentUser.id());
         return get();
     }
 
@@ -78,7 +98,10 @@ class TrainingSettingsController {
     }
 
     record Settings(String goal, List<String> carefulAreas, List<String> availableAreas,
-                    List<TrainingSettingsService.MuscleTarget> muscles) {
+                    List<TrainingSettingsService.MuscleTarget> muscles, List<GymService.GymSummary> gyms) {
+    }
+
+    record GymRequest(@NotBlank @Size(max = 80) String name, java.time.LocalDate since) {
     }
 
     record GoalRequest(@NotNull String goal, List<String> carefulAreas) {
