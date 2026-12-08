@@ -90,6 +90,21 @@ pesada, sesión con más volumen y el mayor peso movido para al menos 1, 3, 5,
 o el peso máximo aparece un aviso de récord (sólo con carga externa: en
 dominadas o fondos la carga real depende del peso corporal).
 
+## Calentamiento y cambio de gimnasio
+
+- **Ejercicios de calentamiento** (rotaciones del manguito rotador en polea o
+  con banda): se apuntan y salen en el historial, pero sus series nunca son
+  efectivas. No suman al volumen, no tienen récords ni sugerencia de carga, y
+  el manguito rotador no aparece en el panel de volumen.
+- **Gimnasio de cada sesión.** Una sesión nueva se guarda en el gimnasio
+  actual. En poleas, máquinas (de placas o de discos) y multipower los kilos
+  no se comparan entre gimnasios, así que las sugerencias y los récords de
+  esos ejercicios sólo miran las sesiones del gimnasio actual (columna
+  `comparable_here` de `v_set_metrics`). Barra, mancuernas y peso corporal
+  siguen usando todo el historial. Nada se borra: las gráficas de progreso
+  muestran todas las sesiones. Al indicar el gimnasio se puede dar una fecha
+  "desde" para pasar a él las sesiones ya apuntadas allí.
+
 ## API
 
 | Método | Ruta | Para qué |
@@ -98,6 +113,7 @@ dominadas o fondos la carga real depende del peso corporal).
 | PUT/DELETE | `/api/training/muscles/{code}/target` | Personalizar (o volver al defecto) las series de un músculo |
 | PUT/DELETE | `/api/training/exercises/{id}/rep-range` | Personalizar rango de repeticiones e incremento |
 | GET | `/api/training/load-suggestions[/{exerciseId}]` | Sugerencia para la próxima sesión |
+| PUT/DELETE | `/api/training/gym` | Gimnasio actual (`{name, since?}`); la lista sale en `/api/training/settings` |
 | GET | `/api/metrics/muscle-volume?weeks=12` | Series por músculo y semana con su objetivo |
 | GET | `/api/metrics/records` | Récords de cada ejercicio |
 | GET | `/api/metrics/records/{exerciseId}/reps` | Récords por repeticiones |

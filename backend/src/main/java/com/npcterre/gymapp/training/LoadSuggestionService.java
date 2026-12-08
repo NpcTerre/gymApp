@@ -20,6 +20,10 @@ import com.npcterre.gymapp.training.TrainingGoal.RepRange;
 /**
  * Lee el historial de cada ejercicio, decide rango e incremento (los del
  * usuario o los de su objetivo y material) y aplica {@link LoadProgression}.
+ * <p>
+ * Los ejercicios de calentamiento no tienen sugerencia, y en poleas,
+ * máquinas y multipower sólo cuentan las sesiones del gimnasio actual
+ * (columna {@code comparable_here} de {@code v_set_metrics}).
  */
 @Service
 public class LoadSuggestionService {
@@ -70,7 +74,7 @@ public class LoadSuggestionService {
         return switch (equipment) {
             case "mancuernas" -> new BigDecimal("2");
             case "kettlebell" -> new BigDecimal("4");
-            case "maquina" -> new BigDecimal("5");
+            case "maquina", "maquina_discos" -> new BigDecimal("5");
             default -> new BigDecimal("2.5");
         };
     }
@@ -101,13 +105,15 @@ public class LoadSuggestionService {
                            row_number() OVER (PARTITION BY exercise_id ORDER BY min(started_at) DESC) AS rk
                     FROM v_set_metrics
                     WHERE user_id = :user AND (CAST(:exercise AS bigint) IS NULL OR exercise_id = :exercise)
+                      AND comparable_here
+                      AND exercise_id NOT IN (SELECT id FROM exercise WHERE is_warmup)
                     GROUP BY exercise_id, session_id
                 )
                 SELECT m.exercise_id, m.session_id, m.started_at, m.local_day, m.set_type,
                        m.weight_kg, m.reps, m.rir, m.effective_load_kg
                 FROM v_set_metrics m
                 JOIN perf p ON p.exercise_id = m.exercise_id AND p.session_id = m.session_id
-                WHERE m.user_id = :user AND p.rk <= :limit
+                WHERE m.user_id = :user AND p.rk <= :limit AND m.comparable_here
                 ORDER BY m.exercise_id, m.started_at, m.position
                 """)
             .param("user", userId)

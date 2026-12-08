@@ -48,5 +48,6 @@ export function useInsights(app) {
     resetMuscleTarget: (code) => change(() => apiDelete(`/api/training/muscles/${code}/target`)),
     setRepRange: (exerciseId, repMin, repMax, incrementKg) => change(() => apiPut(`/api/training/exercises/${exerciseId}/rep-range`, { repMin, repMax, incrementKg })),
     resetRepRange: (exerciseId) => change(() => apiDelete(`/api/training/exercises/${exerciseId}/rep-range`)),
+    setGym: (name, since) => change(() => apiPut('/api/training/gym', { name, since: since || null })),
   };
 }

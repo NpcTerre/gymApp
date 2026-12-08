@@ -44,6 +44,10 @@ public class WorkoutSession {
 
     private String notes;
 
+    /** Gimnasio donde se hizo (null = sin indicar). Lo pone el servidor al crearla. */
+    @Column(name = "gym_id")
+    private Long gymId;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -57,9 +61,10 @@ public class WorkoutSession {
     protected WorkoutSession() {
     }
 
-    public WorkoutSession(UUID id, UUID userId) {
+    public WorkoutSession(UUID id, UUID userId, Long gymId) {
         this.id = id;
         this.userId = userId;
+        this.gymId = gymId;
     }
 
     public void update(String label, Instant startedAt, Instant endedAt, Integer sessionRpe, String notes) {
@@ -84,6 +89,7 @@ public class WorkoutSession {
     public Instant getEndedAt() { return endedAt; }
     public Integer getSessionRpe() { return sessionRpe; }
     public String getNotes() { return notes; }
+    public Long getGymId() { return gymId; }
     public Instant getUpdatedAt() { return updatedAt; }
     public List<SessionExercise> getExercises() { return exercises; }
 }
