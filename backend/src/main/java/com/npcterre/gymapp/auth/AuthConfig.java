@@ -2,6 +2,7 @@ package com.npcterre.gymapp.auth;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -11,7 +12,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -73,7 +79,17 @@ class AuthConfig {
     @Bean
     JwtDecoder jwtDecoder(SecretKey jwtKey) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+        // Además de firma, fecha y emisor: el sub tiene que ser el id (UUID) de una cuenta
+        OAuth2TokenValidator<Jwt> subjectIsUserId = jwt -> {
+            try {
+                UUID.fromString(jwt.getSubject());
+                return OAuth2TokenValidatorResult.success();
+            } catch (RuntimeException e) {
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "sub no es un id de usuario", null));
+            }
+        };
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(ISSUER), subjectIsUserId));
         return decoder;
     }
 

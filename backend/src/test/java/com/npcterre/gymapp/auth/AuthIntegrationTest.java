@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.npcterre.gymapp.TestcontainersConfiguration;
+import com.npcterre.gymapp.config.OwnerProperties;
 
 /** Login, cookie de sesión y que nada de la API se pueda usar sin ella. */
 @SpringBootTest
@@ -37,6 +38,9 @@ class AuthIntegrationTest {
 
     @Autowired
     JwtEncoder encoder;
+
+    @Autowired
+    OwnerProperties owner;
 
     @Test
     void apiRequiresLogin() {
@@ -106,9 +110,10 @@ class AuthIntegrationTest {
         String valid = token(now, now.plus(1, ChronoUnit.DAYS), "gymapp");
         String tampered = valid.substring(0, valid.length() - 3) + (valid.endsWith("AAA") ? "BBB" : "AAA");
         String unsigned = valid.substring(0, valid.lastIndexOf('.') + 1);
+        String notAUser = token(now, now.plus(1, ChronoUnit.DAYS), "gymapp", "x");
 
         assertThat(mvc.get().uri("/api/sessions").cookie(new Cookie(AuthTokens.COOKIE, valid))).hasStatusOk();
-        for (String bad : new String[] {expired, otherIssuer, tampered, unsigned, "basura"}) {
+        for (String bad : new String[] {expired, otherIssuer, tampered, unsigned, notAUser, "basura"}) {
             assertThat(mvc.get().uri("/api/sessions").cookie(new Cookie(AuthTokens.COOKIE, bad)))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
         }
@@ -159,8 +164,12 @@ class AuthIntegrationTest {
     }
 
     private String token(Instant issuedAt, Instant expiresAt, String issuer) {
+        return token(issuedAt, expiresAt, issuer, owner.id().toString());
+    }
+
+    private String token(Instant issuedAt, Instant expiresAt, String issuer, String subject) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
-            .issuer(issuer).subject("x").issuedAt(issuedAt).expiresAt(expiresAt).build();
+            .issuer(issuer).subject(subject).issuedAt(issuedAt).expiresAt(expiresAt).build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
             .getTokenValue();
     }

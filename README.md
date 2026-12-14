@@ -71,8 +71,9 @@ Variables de entorno: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_AUTH_USERNAME`,
 
 ## Login y despliegue
 
-Login de un solo usuario con JWT en cookie `HttpOnly; Secure; SameSite=Strict`,
-desplegado en Render (Docker, HTTPS) con PostgreSQL en Neon, todo en planes
+Login con JWT en cookie `HttpOnly; Secure; SameSite=Strict`. El propietario
+entra con las credenciales de las variables de entorno y puede crear cuentas
+para otras personas desde la app (cada una ve sólo sus datos). Desplegado en Render (Docker, HTTPS) con PostgreSQL en Neon, todo en planes
 gratuitos. Pasos, decisiones y medidas de seguridad en
 [docs/despliegue.md](docs/despliegue.md).
 
