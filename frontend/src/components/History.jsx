@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import { formatDay } from '../format.js';
-import { summarizeSets } from '../session.js';
+import { formatDay, formatDuration } from '../format.js';
+import { effectiveCount, sessionSeconds, summarizeSets } from '../session.js';
 import { Account } from './Account.jsx';
 import { ImportNotes } from './ImportNotes.jsx';
 
@@ -31,7 +31,7 @@ export function History({ app, auth }) {
               <summary>
                 <strong>{formatDay(s.startedAt)}</strong> {s.label && <span class="tag">{s.label}</span>}
                 {pending.has(`session:${s.id}`) && <span class="badge badge-pending">pendiente</span>}
-                <small> · {s.exercises.reduce((n, e) => n + e.sets.length, 0)} series</small>
+                <small> · {effectiveCount(s)} series{sessionSeconds(s) != null && ` · ⏱ ${formatDuration(sessionSeconds(s))}`}</small>
               </summary>
               <ul class="history-exercises">
                 {s.exercises.map((e) => (

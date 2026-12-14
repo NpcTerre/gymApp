@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDoneSets, addExercise, doneCount, labelsFromHistory, lastPerformance, logSet, newSession,
-  repeatFrom, suggestNext, summarizeSets, toPayload, updateSet,
+  addDoneSets, addExercise, doneCount, effectiveCount, labelsFromHistory, lastPerformance, logSet, newSession,
+  nextSetNumber, repeatFrom, sessionSeconds, setNumbers, suggestNext, summarizeSets, toPayload, updateSet,
 } from '../src/session.js';
 
 const previous = {
@@ -113,5 +113,30 @@ describe('historial', () => {
       { setType: 'efectiva', weightKg: 60, reps: 8 },
       { setType: 'efectiva', weightKg: 57.5, reps: 7 },
     ])).toBe('c40×10, 60×8 ×2, 57,5×7');
+  });
+});
+
+describe('series de calentamiento', () => {
+  const c = (done = true) => ({ setType: 'calentamiento', weightKg: 20, reps: 10, done });
+  const e = (done = true) => ({ setType: 'efectiva', weightKg: 60, reps: 8, done });
+
+  it('no cuentan como series efectivas, ni en el borrador ni en el historial', () => {
+    const draft = { exercises: [{ sets: [c(), c(), e(), e(), e(false)] }, { sets: [c(), e()] }] };
+    expect(effectiveCount(draft)).toBe(3);
+    expect(doneCount(draft)).toBe(6);
+    // las sesiones del servidor no llevan "done": todo lo que traen está hecho
+    const fromServer = { exercises: [{ sets: [{ setType: 'calentamiento' }, { setType: 'efectiva' }, { setType: 'backoff' }] }] };
+    expect(effectiveCount(fromServer)).toBe(2);
+  });
+
+  it('no llevan número: la serie 1 es la primera efectiva', () => {
+    expect(setNumbers([c(), c(), e(), e(), e(false)])).toEqual([null, null, 1, 2, 3]);
+    expect(nextSetNumber([c(), c()])).toBe(1);
+    expect(nextSetNumber([c(), e(), e(false), e(false)])).toBe(2);
+  });
+
+  it('sí suman al tiempo total de la sesión', () => {
+    expect(sessionSeconds({ startedAt: '2026-12-14T17:00:00Z', endedAt: '2026-12-14T18:05:00Z' })).toBe(3900);
+    expect(sessionSeconds({ startedAt: '2026-12-14T17:00:00Z', endedAt: null })).toBeNull();
   });
 });

@@ -32,7 +32,7 @@ def test_lee_el_catalogo_de_la_migracion(cat):
 def test_busqueda_exacta_sin_tildes_ni_mayusculas(cat):
     [c] = cat.buscar("JALON AL PECHO")
     assert c.exacta
-    assert c.ejercicio.nombre == "Jalón al pecho"
+    assert c.ejercicio.nombre == "Jalón al pecho agarre prono"     # V10: nombre antiguo como alias
 
 
 def test_busqueda_difusa_tolera_erratas(cat):
@@ -67,3 +67,18 @@ def test_move_aliases_pasa_el_alias_de_un_ejercicio_a_otro(cat):
 def test_triceps_a_una_mano_separado_del_bilateral(cat):
     assert cat.exacto("triceps unilateral").nombre == "Extensión de tríceps en polea a una mano"
     assert cat.exacto("tríceps polea").nombre == "Extensión de tríceps en polea"
+
+
+def test_jalon_por_tipo_de_agarre(cat):
+    assert cat.exacto("jalon prono").nombre == "Jalón al pecho agarre prono"
+    assert cat.exacto("jalon neutro").nombre == "Jalón al pecho agarre neutro"
+    assert cat.exacto("jalon supino").nombre == "Jalón al pecho agarre supino"
+    assert cat.exacto("jalon triangulo").nombre == "Jalón agarre estrecho"
+    assert cat.exacto("Jalón al pecho") is cat.exacto("Jalón al pecho agarre prono")
+
+
+def test_curl_predicador_en_maquina_de_discos(cat):
+    e = cat.exacto("predicador discos")
+    assert e.nombre == "Curl predicador en máquina de discos"
+    assert e.material == "maquina_discos"
+    assert cat.exacto("curl predicador").nombre == "Curl predicador en máquina"
