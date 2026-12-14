@@ -43,7 +43,7 @@ Por qué así:
 | Sesión | JWT firmado (HS256) en una cookie `HttpOnly; Secure; SameSite=Strict; Path=/api`. El JavaScript de la página no puede leerla (XSS) y otras webs no pueden usarla (CSRF) |
 | Duración | 60 días, renovada al abrir la app: mientras la uses, no caduca. Si caduca, lo apuntado sigue en el móvil y se envía al volver a entrar |
 | Fuerza bruta | Máx. 5 fallos por IP y 30 en total cada 15 min (HTTP 429), más el coste de BCrypt |
-| API | Todo `/api/**` exige sesión salvo `login`, `logout` e `info`. Tests en [`AuthIntegrationTest`](../backend/src/test/java/com/npcterre/gymapp/auth/AuthIntegrationTest.java): sin cookie, token caducado, manipulado, sin firmar o de otro emisor → 401 |
+| API | Todo `/api/**` exige sesión salvo `login`, `logout` e `info`. Cada cuenta sólo accede a sus datos; `/api/users` sólo para el propietario. Tests en [`AuthIntegrationTest`](../backend/src/test/java/com/npcterre/gymapp/auth/AuthIntegrationTest.java): sin cookie, token caducado, manipulado, sin firmar o de otro emisor → 401 |
 | Cabeceras | CSP `default-src 'self'`, `frame-ancestors 'none'`, `nosniff`, HSTS |
 | Base de datos | Sólo la conoce el backend. Conexión con TLS obligatorio (`sslmode=require`) y contraseña larga generada por Neon. El importador de notas pasa por la API, no por la base de datos |
 | Arranque seguro | Si falta el usuario, el hash o la clave de firma (o son débiles), la app **no arranca** en vez de quedar abierta |
@@ -124,6 +124,28 @@ despliega solo (`autoDeployTrigger: checksPass`).
    - **iPhone (Safari)**: botón Compartir → *Añadir a pantalla de inicio*.
 3. Ábrela una vez con conexión desde el icono: ya queda guardada para usarla
    sin cobertura.
+
+### 5. Dar cuenta a otra persona (opcional)
+
+Para que un compañero use la app con sus propios datos:
+
+1. En tu móvil, pestaña **Historial** → *Cuentas de otras personas*.
+2. Elige su usuario (3-30 caracteres: letras sin tilde, números, `.`, `-`, `_`),
+   su nombre y una contraseña de al menos 8 caracteres → *Crear cuenta*.
+3. Pásale la URL, el usuario y la contraseña. Al entrar puede cambiarla en
+   *Historial → Cambiar contraseña*. Si la olvida, desde tu lista de cuentas
+   le pones una nueva (*Nueva contraseña*).
+
+Cómo funciona: el token de sesión lleva el id de la cuenta y todas las
+consultas filtran por él, así que cada cuenta sólo ve y modifica sus entrenos,
+medidas, gimnasios, objetivos y alias. Sus contraseñas se guardan sólo como
+hash BCrypt en `app_user`. No hay registro abierto: sólo el propietario
+(el usuario de `APP_AUTH_USERNAME`) crea cuentas, y su propia contraseña sigue
+cambiándose en Render. Tests en
+[`MultiUserIntegrationTest`](../backend/src/test/java/com/npcterre/gymapp/auth/MultiUserIntegrationTest.java).
+
+Límite conocido: cambiar una contraseña no cierra las sesiones ya abiertas con
+la anterior (el token es *stateless*; caduca a los 60 días sin uso).
 
 ## Cargar tus notas antiguas en la base de datos desplegada
 

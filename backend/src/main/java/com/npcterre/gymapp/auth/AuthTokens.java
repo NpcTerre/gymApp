@@ -3,6 +3,7 @@ package com.npcterre.gymapp.auth;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -39,16 +40,22 @@ public class AuthTokens {
         this.clock = Clock.systemUTC();
     }
 
+    /** Token del propietario (el usuario de las variables de entorno). */
+    public Issued issueForOwner() {
+        return issue(owner.id(), props.username());
+    }
+
     public record Issued(String token, Instant expiresAt) {
     }
 
-    public Issued issue() {
+    /** El {@code sub} es el id de la cuenta: con él se separan los datos de cada usuario. */
+    public Issued issue(UUID userId, String username) {
         Instant now = clock.instant();
         Instant exp = now.plus(props.tokenTtl());
         JwtClaimsSet claims = JwtClaimsSet.builder()
             .issuer(AuthConfig.ISSUER)
-            .subject(owner.id().toString())
-            .claim("username", props.username())
+            .subject(userId.toString())
+            .claim("username", username)
             .issuedAt(now)
             .expiresAt(exp)
             .build();

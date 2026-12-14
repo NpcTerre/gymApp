@@ -20,6 +20,6 @@ public class AsOwner {
     @Bean
     MockMvcBuilderCustomizer loggedInAsOwner(AuthTokens tokens) {
         return builder -> builder.defaultRequest(
-                get("/").cookie(new Cookie(AuthTokens.COOKIE, tokens.issue().token())));
+                get("/").cookie(new Cookie(AuthTokens.COOKIE, tokens.issueForOwner().token())));
     }
 }
