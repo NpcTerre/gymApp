@@ -93,6 +93,21 @@ class MultiUserIntegrationTest {
     }
 
     @Test
+    void eachUserCanDeleteTheirOwnWorkouts() {
+        Cookie owner = ownerCookie();
+        UUID session = UUID.randomUUID();
+        assertThat(putSession(session, owner)).hasStatusOk();
+
+        assertThat(mvc.delete().uri("/api/sessions/{id}", session).cookie(owner)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/api/sessions/{id}", session).cookie(owner)).hasStatus(HttpStatus.NOT_FOUND);
+        // se van también sus ejercicios y series
+        assertThat(jdbc.sql("SELECT count(*) FROM session_exercise WHERE session_id = :id")
+            .param("id", session).query(Long.class).single()).isZero();
+        // repetir el borrado (la cola offline puede reenviarlo) no da error
+        assertThat(mvc.delete().uri("/api/sessions/{id}", session).cookie(owner)).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
     void invalidOrDuplicateAccountsAreRejected() {
         Cookie owner = ownerCookie();
         assertThat(post("/api/users", owner, "{\"username\": \"test\", \"password\": \"clave-segura-1\"}"))

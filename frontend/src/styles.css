@@ -201,6 +201,8 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px
 .history details summary small { color: var(--text-2); }
 .history-exercises { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.3rem; font-size: 0.92rem; }
 .history-exercises span { color: var(--text-2); }
+.history-delete { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+.history-delete .warn { flex-basis: 100%; }
 .card.failed { border-color: var(--danger); margin-bottom: 0.6rem; }
 
 /* Login */
