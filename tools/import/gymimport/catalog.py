@@ -104,7 +104,7 @@ class Catalogo:
         return sorted(mejores.values(), key=lambda c: (-c.puntuacion, c.ejercicio.nombre))[:limite]
 
 
-_LLAMADA = re.compile(r"SELECT\s+pg_temp\.(seed_exercise|add_aliases|move_aliases)\((.*?)\);", re.S)
+_LLAMADA = re.compile(r"SELECT\s+pg_temp\.(seed_exercise|add_aliases|move_aliases|rename_exercise)\((.*?)\);", re.S)
 _LITERAL = re.compile(r"'((?:[^']|'')*)'")
 
 
@@ -121,8 +121,9 @@ def cargar_sql(ruta: Path = MIGRACIONES) -> Catalogo:
     """Lee el catálogo de las migraciones (una carpeta o un fichero), en orden
     de versión: ``seed_exercise(nombre, material, patrón, carga, unilateral,
     primario, secundarios, alias)`` crea un ejercicio, ``add_aliases(nombre,
-    alias)`` le añade alias y ``move_aliases(origen, destino, alias)`` los
-    pasa de un ejercicio a otro."""
+    alias)`` le añade alias, ``move_aliases(origen, destino, alias)`` los
+    pasa de un ejercicio a otro y ``rename_exercise(antiguo, nuevo)`` le
+    cambia el nombre (el antiguo se queda como alias)."""
     ruta = Path(ruta)
     ficheros = sorted(ruta.glob("V*__*.sql"), key=_version) if ruta.is_dir() else [ruta]
     ejercicios: dict[str, Ejercicio] = {}
@@ -151,6 +152,12 @@ def cargar_sql(ruta: Path = MIGRACIONES) -> Catalogo:
                                                tuple(a for a in o.alias if normalizar(a) not in mover))
                 ejercicios[destino] = Ejercicio(d.nombre, d.material, d.musculo,
                                                 d.alias + tuple(a for a in _array(alias)))
+            elif funcion == "rename_exercise" and len(literales) == 2:
+                antiguo, nuevo = literales
+                if antiguo not in ejercicios:
+                    raise ValueError(f"{f.name}: rename_exercise de un ejercicio que no existe: {antiguo}")
+                e = ejercicios.pop(antiguo)
+                ejercicios[nuevo] = Ejercicio(nuevo, e.material, e.musculo, (antiguo, *e.alias))
     if not ejercicios:
         raise ValueError(f"No se ha encontrado ningún ejercicio en {ruta}")
     return Catalogo(list(ejercicios.values()))

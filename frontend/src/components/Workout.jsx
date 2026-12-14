@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { daysAgo, formatDuration } from '../format.js';
 import { ACTIONS, applySuggestion, newRecords, suggestionFor, suggestionText } from '../insights.js';
 import {
-  addExercise, doneCount, formatKg, labelsFromHistory, lastPerformance, lastPerformedAt, logSet,
-  newSession, removeExercise, removeSet, repeatFrom, suggestNext, summarizeSets, updateSet,
+  addExercise, doneCount, effectiveCount, formatKg, labelsFromHistory, lastPerformance, lastPerformedAt, logSet,
+  newSession, nextSetNumber, removeExercise, removeSet, repeatFrom, setNumbers, suggestNext, summarizeSets,
+  updateSet,
 } from '../session.js';
 import { ExercisePicker } from './ExercisePicker.jsx';
 import { QuickEntry } from './QuickEntry.jsx';
@@ -103,7 +104,9 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
   }, [exercise.id, doneSets, editing]);
 
   const warmup = v.setType === 'calentamiento';
-  const setNumber = editing != null ? editing + 1 : doneSets + 1;
+  // el calentamiento no lleva número: la "Serie 1" es la primera efectiva
+  const setLabel = warmup ? 'Calentamiento'
+    : `Serie ${editing != null ? setNumbers(exercise.sets.map((s, i) => (i === editing ? v : s)))[editing] : nextSetNumber(exercise.sets)}`;
 
   return (
     <div class="editor">
@@ -135,13 +138,13 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
       </div>
       {editing == null ? (
         <button type="button" class="primary big" onClick={() => onLog(v)}>
-          ✓ Serie {setNumber} · {formatKg(v.weightKg)} kg × {v.reps}
+          ✓ {setLabel} · {formatKg(v.weightKg)} kg × {v.reps}
         </button>
       ) : (
         <div class="row">
           <button type="button" class="danger" onClick={onDelete}>Borrar</button>
           <button type="button" onClick={onCancel}>Cancelar</button>
-          <button type="button" class="primary" onClick={() => onSave(v)}>Guardar serie {setNumber}</button>
+          <button type="button" class="primary" onClick={() => onSave(v)}>Guardar {setLabel.toLowerCase()}</button>
         </div>
       )}
     </div>
@@ -169,6 +172,7 @@ function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previou
   const [confirmRemove, setConfirmRemove] = useState(false);
   const cardRef = useRef(null);
   const done = exercise.sets.filter((s) => s.done);
+  const numbers = setNumbers(exercise.sets);
 
   // al abrirse (o al pasar solo al siguiente ejercicio) se centra en pantalla
   useEffect(() => {
@@ -211,9 +215,9 @@ function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previou
         {exercise.sets.map((s, i) => (
           <li key={s.id} class={`${s.done ? 'done' : 'planned'} ${editing === i ? 'editing' : ''}`}>
             <button type="button" disabled={!s.done} onClick={() => setEditing(editing === i ? null : i)}>
-              <span class="set-n">{i + 1}</span>
+              <span class="set-n">{numbers[i] ?? 'C'}</span>
               <span class="set-main">
-                {s.setType === 'calentamiento' && <span class="tag">C</span>}
+                {numbers[i] == null && <span class="tag">calentamiento</span>}
                 {formatKg(s.weightKg)} kg × {s.reps}
               </span>
               <span class="set-rir">{s.done ? (s.rir != null ? `RIR ${s.rir}` : '✓') : 'previsto'}</span>
@@ -243,10 +247,16 @@ function FinishSheet({ app, onClose }) {
   const [notes, setNotes] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const count = doneCount(app.draft);
+  const effective = effectiveCount(app.draft);
+  const warmups = count - effective;
 
   return (
     <Sheet title="Terminar sesión" onClose={onClose}>
-      <p>{count} series apuntadas.</p>
+      <p>
+        {effective} series efectivas
+        {warmups > 0 && ` y ${warmups} de calentamiento`} en {formatDuration((Date.now() - Date.parse(app.draft.startedAt)) / 1000)}.
+      </p>
+      <p class="hint">El calentamiento sólo suma al tiempo de la sesión: no cuenta en series, volumen, récords ni sugerencias.</p>
       <p class="hint">¿Cómo de dura ha sido? (RPE de la sesión, opcional)</p>
       <div class="chips">
         {[...Array(10)].map((_, i) => (
@@ -282,7 +292,7 @@ export function Workout({ app, insights }) {
   if (!draft) return <StartScreen app={app} insights={insights} />;
 
   const lastSet = lastPerformedAt(draft);
-  const count = doneCount(draft);
+  const count = effectiveCount(draft);
 
   return (
     <div class="workout">

@@ -226,6 +226,60 @@ class TrainingIntegrationTest {
             .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void lasSeriesDeCalentamientoNoCuentanEnRecordsProgresionNiSugerencias() {
+        long ex = exerciseId("Curl predicador en máquina de discos");
+        UUID id = UUID.randomUUID();
+        // Dos de calentamiento (una con más peso que las efectivas, para que se note si contara) y dos efectivas
+        String body = """
+                {"id": "%s", "label": "Tirón", "startedAt": "%s", "endedAt": "%s",
+                 "exercises": [{"id": "%s", "exerciseId": %d, "sets": [
+                   {"id": "%s", "setType": "calentamiento", "weightKg": 10, "reps": 15},
+                   {"id": "%s", "setType": "calentamiento", "weightKg": 40, "reps": 12},
+                   {"id": "%s", "setType": "efectiva", "weightKg": 30, "reps": 10, "rir": 2},
+                   {"id": "%s", "setType": "efectiva", "weightKg": 30, "reps": 9, "rir": 1}
+                 ]}]}
+                """.formatted(id, Instant.now().minus(2, ChronoUnit.HOURS), Instant.now().minus(1, ChronoUnit.HOURS),
+                UUID.randomUUID(), ex, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        assertThat(mvc.put().uri("/api/sessions/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body))
+            .hasStatusOk();
+
+        assertThat(mvc.get().uri("/api/metrics/records"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)].maxWeightKg".formatted(ex), v -> v.assertThat().asArray().containsExactly(30.0))
+            .hasPathSatisfying("$[?(@.exerciseId == %d)].bestVolumeKg".formatted(ex), v -> v.assertThat().asArray().containsExactly(570.0));
+        assertThat(mvc.get().uri("/api/metrics/progression/{id}", ex))
+            .bodyJson()
+            .hasPathSatisfying("$[0].effectiveSets", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.intValue()).isEqualTo(2)))
+            .hasPathSatisfying("$[0].totalReps", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.intValue()).isEqualTo(19)));
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", ex))
+            .hasStatusOk()
+            .bodyJson()
+            .hasPathSatisfying("$.previousWeightKg", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.doubleValue()).isEqualTo(30.0)));
+        // Bíceps: 2 series en la semana, no 4
+        assertThat(mvc.get().uri("/api/metrics/muscle-volume").param("weeks", "1"))
+            .bodyJson()
+            .hasPathSatisfying("$.muscles[?(@.muscleCode == 'biceps')].effectiveSets[0]",
+                v -> v.assertThat().asArray().singleElement().satisfies(n -> assertThat(((Number) n).doubleValue()).isEqualTo(2.0)));
+    }
+
+    @Test
+    void jalonAlPechoConAgarreProNeutroYSupino() {
+        long prono = exerciseId("Jalón al pecho agarre prono");
+        assertThat(exerciseId("Jalón al pecho agarre neutro")).isNotEqualTo(prono);
+        assertThat(exerciseId("Jalón al pecho agarre supino")).isNotEqualTo(prono);
+        // El nombre antiguo sigue llevando al de agarre prono
+        assertThat(mvc.get().uri("/api/exercises").param("q", "jalón al pecho"))
+            .bodyJson()
+            .hasPathSatisfying("$[0].name", v -> v.assertThat().isEqualTo("Jalón al pecho agarre prono"));
+        assertThat(mvc.get().uri("/api/exercises").param("q", "jalon supino"))
+            .bodyJson()
+            .hasPathSatisfying("$[0].name", v -> v.assertThat().isEqualTo("Jalón al pecho agarre supino"));
+        assertThat(mvc.get().uri("/api/exercises").param("q", "jalon neutro"))
+            .bodyJson()
+            .hasPathSatisfying("$[0].name", v -> v.assertThat().isEqualTo("Jalón al pecho agarre neutro"));
+    }
+
     private void saveSession(long exerciseId, Instant startedAt, String weight, int reps, Integer rir, int sets) {
         UUID id = UUID.randomUUID();
         StringBuilder setsJson = new StringBuilder();

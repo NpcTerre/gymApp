@@ -144,6 +144,41 @@ export function doneCount(draft) {
   return draft.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 }
 
+/**
+ * Serie que cuenta como trabajo: todas menos las de calentamiento. El
+ * calentamiento se apunta (y suma al tiempo de la sesión), pero no entra en
+ * el número de series, el volumen, los récords ni las sugerencias de carga.
+ */
+export function isEffective(set) {
+  return set.setType !== 'calentamiento';
+}
+
+/** Series efectivas hechas en una sesión (borrador o del historial). */
+export function effectiveCount(session) {
+  return session.exercises.reduce(
+    (n, e) => n + e.sets.filter((s) => s.done !== false && isEffective(s)).length, 0);
+}
+
+/** Número de cada serie en pantalla: el calentamiento no lleva (null) y las efectivas van 1, 2, 3... */
+export function setNumbers(sets) {
+  let n = 0;
+  return sets.map((s) => (isEffective(s) ? ++n : null));
+}
+
+/** Número que tendría la siguiente serie efectiva que se apunte (ocupa el primer hueco previsto). */
+export function nextSetNumber(sets) {
+  const slot = sets.findIndex((s) => !s.done);
+  const before = slot === -1 ? sets : sets.slice(0, slot);
+  return before.filter(isEffective).length + 1;
+}
+
+/** Duración total de una sesión terminada, calentamiento incluido, en segundos (o null). */
+export function sessionSeconds(session) {
+  if (!session.startedAt || !session.endedAt) return null;
+  const s = (Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 1000;
+  return Number.isFinite(s) && s > 0 ? s : null;
+}
+
 export function lastPerformedAt(draft) {
   let last = null;
   for (const e of draft.exercises) {
