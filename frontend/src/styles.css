@@ -312,3 +312,18 @@ tr.clickable { cursor: pointer; }
 .account-list { list-style: none; padding: 0; margin: 0.4rem 0; display: grid; gap: 0.3rem; }
 .account-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .account-list small { color: var(--text-2); }
+
+/* Importar notas antiguas (Historial) */
+.import-notes { margin-top: 1.5rem; }
+.import-notes > summary { cursor: pointer; color: var(--accent); min-height: 36px; display: flex; align-items: center; }
+.import-notes form { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
+.import-notes label { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--text-2); }
+.import-notes textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.import-notes h3 { font-size: 1rem; margin: 1rem 0 0.3rem; }
+.import-names li { display: grid; gap: 0.3rem; }
+.import-names li.pending { border-color: var(--accent); }
+.import-names select { width: 100%; padding: 0.55rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.import-preview .muted { opacity: 0.55; }
+.import-warnings { padding-left: 1rem; display: grid; gap: 0.3rem; font-size: 0.85rem; }
+.import-warnings small { color: var(--text-2); display: block; }
+.import-undo { margin-top: 0.8rem; }

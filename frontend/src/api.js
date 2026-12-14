@@ -106,3 +106,14 @@ export const listUsers = () => send('GET', '/api/users');
 export const createUser = (username, displayName, password) =>
   send('POST', '/api/users', { username, displayName, password });
 export const resetUserPassword = (id, password) => send('PUT', `/api/users/${id}/password`, { password });
+
+// --- Importar notas antiguas -----------------------------------------------
+
+/** notes: [{name, text}]. Devuelve lo que se ha entendido sin guardar nada. */
+export const previewNotesImport = (notes, year) =>
+  send('POST', '/api/import/notes/preview', { notes, year: year || null });
+/** decisions: [{key, exerciseId} | {key, ignore: true}] */
+export const importNotes = (notes, year, decisions, zone) =>
+  send('POST', '/api/import/notes', { notes, year: year || null, decisions, zone });
+export const countImportedNotes = () => send('GET', '/api/import/notes');
+export const undoNotesImport = () => send('DELETE', '/api/import/notes');

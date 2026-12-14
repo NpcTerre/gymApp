@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { formatDay } from '../format.js';
 import { summarizeSets } from '../session.js';
 import { Account } from './Account.jsx';
+import { ImportNotes } from './ImportNotes.jsx';
 
 export function History({ app, auth }) {
   const pending = new Set(app.sync.ops?.map((o) => o.key) ?? []);
@@ -47,6 +48,7 @@ export function History({ app, auth }) {
       <button type="button" class="link" onClick={app.refresh} disabled={app.loading}>
         {app.loading ? 'Actualizando…' : 'Actualizar'}
       </button>
+      {auth && !auth.user?.demo && <ImportNotes app={app} />}
       {auth && <Account user={auth.user} />}
       {auth && <Logout auth={auth} pending={app.sync.pending} />}
     </div>
