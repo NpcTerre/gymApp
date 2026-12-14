@@ -15,12 +15,15 @@ function usePersistentState(key, initial) {
   return [value, setValue];
 }
 
-/** Sesiones del servidor + las locales que aún no han llegado, por id, la más reciente primero. */
-export function mergeHistory(server, local, pendingKeys) {
-  const byId = new Map(server.map((s) => [s.id, s]));
+/**
+ * Sesiones del servidor + las locales que aún no han llegado, por id, la más reciente primero.
+ * Las de `deletedIds` (borradas en el móvil, a falta de enviar el borrado) no aparecen.
+ */
+export function mergeHistory(server, local, pendingKeys, deletedIds = new Set()) {
+  const byId = new Map(server.filter((s) => !deletedIds.has(s.id)).map((s) => [s.id, s]));
   const fromLocal = new Set();
   for (const s of local) {
-    if (fromLocal.has(s.id)) continue; // en la lista local manda la primera (la más nueva)
+    if (fromLocal.has(s.id) || deletedIds.has(s.id)) continue; // en la lista local manda la primera (la más nueva)
     if (!byId.has(s.id) || pendingKeys.has(`session:${s.id}`)) {
       byId.set(s.id, s);
       fromLocal.add(s.id);
@@ -30,6 +33,13 @@ export function mergeHistory(server, local, pendingKeys) {
     .filter((s) => s.exercises.length > 0)
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
     .slice(0, HISTORY_SIZE);
+}
+
+/** Ids de sesiones con un borrado en la cola todavía sin enviar. */
+export function pendingDeletes(ops) {
+  return new Set(ops
+    .filter((o) => o.method === 'DELETE' && o.key.startsWith('session:'))
+    .map((o) => o.key.slice('session:'.length)));
 }
 
 export function useAppState() {
@@ -58,8 +68,9 @@ export function useAppState() {
         apiGet(`/api/sessions?limit=${HISTORY_SIZE}`),
         apiGet('/api/exercises/catalog'),
       ]);
-      const pendingKeys = new Set(outbox.snapshot().ops.map((o) => o.key));
-      setHistory(mergeHistory(sessions, historyRef.current, pendingKeys));
+      const { ops } = outbox.snapshot();
+      const pendingKeys = new Set(ops.map((o) => o.key));
+      setHistory(mergeHistory(sessions, historyRef.current, pendingKeys, pendingDeletes(ops)));
       setCatalog(cat);
     } catch {
       // sin conexión: seguimos con lo guardado
@@ -132,6 +143,14 @@ export function useAppState() {
     setDraft(null);
   }, [draft, outbox]);
 
+  /** Borra un entrenamiento ya terminado (también sin red: el borrado se envía al volver). */
+  const deleteSession = useCallback((id) => {
+    // sustituye a un PUT pendiente de esa misma sesión, si lo hubiera
+    outbox.enqueue({ key: `session:${id}`, method: 'DELETE', path: `/api/sessions/${id}` });
+    outbox.flush();
+    setHistory((h) => h.filter((s) => s.id !== id));
+  }, [outbox]);
+
   /** El usuario confirma que "texto" es ese ejercicio: alias aprendido (también sin red). */
   const learnAlias = useCallback((exerciseId, text) => {
     const alias = text?.trim();
@@ -155,7 +174,7 @@ export function useAppState() {
   }, [outbox]);
 
   return {
-    draft, setDraft, finishDraft, discardDraft, queue,
+    draft, setDraft, finishDraft, discardDraft, deleteSession, queue,
     history, catalog, online, sync, loading, learnAlias, refresh,
     dismissFailed: outbox.dismissFailed,
   };

@@ -39,6 +39,7 @@ export function History({ app, auth }) {
               </ul>
               {s.sessionRpe && <p class="hint">RPE de la sesión: {s.sessionRpe}</p>}
               {s.notes && <p class="hint">{s.notes}</p>}
+              <DeleteSession session={s} onDelete={app.deleteSession} />
             </details>
           </li>
         ))}
@@ -48,6 +49,27 @@ export function History({ app, auth }) {
       </button>
       {auth && <Account user={auth.user} />}
       {auth && <Logout auth={auth} pending={app.sync.pending} />}
+    </div>
+  );
+}
+
+/** Borrar un entrenamiento entero: el primer toque pide confirmación, el segundo lo borra. */
+function DeleteSession({ session, onDelete }) {
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <div class="history-delete">
+        <button type="button" class="danger small" onClick={() => setConfirming(true)}>Borrar entrenamiento</button>
+      </div>
+    );
+  }
+  return (
+    <div class="history-delete">
+      <p class="warn">
+        Se borrará el entrenamiento del {formatDay(session.startedAt)} con todas sus series. No se puede deshacer.
+      </p>
+      <button type="button" class="danger small" onClick={() => onDelete(session.id)}>Sí, borrarlo</button>
+      <button type="button" class="small" onClick={() => setConfirming(false)}>Cancelar</button>
     </div>
   );
 }
