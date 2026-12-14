@@ -116,7 +116,27 @@ public final class NotationParser {
         return name.replaceAll("^[\\s\\-]+|[\\s\\-]+$", "");
     }
 
-    private boolean parseToken(String token, List<ParsedSet> sets) {
+    /**
+     * Para el importador de notas ({@code notesimport}): interpreta un token
+     * con peso ("60-8", "3x10@60", "100-5x3") con la misma gramática que la app.
+     * Devuelve false (sin tocar {@code sets}) si no es una serie con peso válida.
+     */
+    public static boolean parseWeightedToken(String token, List<ParsedSet> sets) {
+        boolean weighted = WEIGHT_REPS.matcher(token).matches() || SETS_REPS_AT.matcher(token).matches();
+        try {
+            return weighted && parseToken(token, sets);
+        } catch (NumberFormatException e) { // "60-99999999999": fuera de rango, como reps > 100
+            return false;
+        }
+    }
+
+    /** RIR de un token suelto de esfuerzo ("r2", "rir1", "rpe8"), o null si el token no es eso. */
+    public static BigDecimal effortOnlyRir(String token) {
+        Matcher m = EFFORT_ONLY.matcher(token);
+        return m.matches() ? rir(m) : null;
+    }
+
+    private static boolean parseToken(String token, List<ParsedSet> sets) {
         Matcher m;
         if ((m = EFFORT_ONLY.matcher(token)).matches()) {
             if (sets.isEmpty()) {

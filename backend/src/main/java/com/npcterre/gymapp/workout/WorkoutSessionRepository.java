@@ -19,4 +19,8 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     Optional<WorkoutSession> findFirstByUserIdAndLabelIgnoreCaseOrderByStartedAtDesc(UUID userId, String label);
 
     List<WorkoutSession> findByUserIdOrderByStartedAtDesc(UUID userId, Limit limit);
+
+    List<WorkoutSession> findByUserIdAndNotesStartingWith(UUID userId, String prefix);
+
+    List<WorkoutSession> findByUserIdAndIdIn(UUID userId, java.util.Collection<UUID> ids);
 }

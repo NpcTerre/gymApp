@@ -7,7 +7,30 @@ apuntando al catálogo.
 
 Python 3.11+ sin dependencias externas (sólo la biblioteca estándar).
 
-## Uso
+## Desde la app (cualquier cuenta)
+
+Sin instalar nada: **Historial → Importar notas antiguas**. Se pegan las notas
+(o se eligen ficheros `.txt`/`.md`), se ve una vista previa con cada nombre
+asignado a un ejercicio del catálogo y se importa en la cuenta con la que se ha
+entrado. Se puede deshacer desde el mismo sitio.
+
+El backend usa un port a Java de este importador
+(`backend/.../notesimport`: `NoteDates`, `NoteDialect`, `NotesReader`) que da
+el mismo resultado línea a línea, y además entiende notas escritas en frases:
+
+| En las notas | Se interpreta como |
+|---|---|
+| `Día 1 14/03/2026: Empuje (Pecho, Hombro)` | Fecha, etiqueta "Empuje" y nota |
+| `Press plano (Banca o Mancuernas): 3 series x 6-10 reps.` | Plan: sólo cuenta el nombre |
+| `- Registro: primera serie 12 reps con 35kg, segunda serie 10 reps con 40kg` | `35-12/40-10` |
+| `- Registro: 30 kg y 10reps en las tres series` | `30-10` ×3 |
+| `- Registro: 18 kg. Primera serie 15reps, segunda serie 12, tercera serie` | `18-15/18-12` y una serie sin repeticiones (no se importa) |
+
+Las sesiones del propietario tienen los mismos ids que las de este importador
+(una importación sustituye a la otra y `deshacer` borra las dos); las de otras
+cuentas llevan su id de usuario en la clave.
+
+## Uso (línea de comandos)
 
 ```bash
 cd tools/import
