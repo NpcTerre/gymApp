@@ -95,3 +95,14 @@ export async function me() {
 export async function logout() {
   await fetch(`${BASE}/api/auth/logout`, { method: 'POST' });
 }
+
+/** Cambiar la propia contraseña (cuentas creadas desde la app). */
+export const changePassword = (currentPassword, newPassword) =>
+  send('POST', '/api/auth/password', { currentPassword, newPassword });
+
+// --- Cuentas (sólo el propietario) -----------------------------------------
+
+export const listUsers = () => send('GET', '/api/users');
+export const createUser = (username, displayName, password) =>
+  send('POST', '/api/users', { username, displayName, password });
+export const resetUserPassword = (id, password) => send('PUT', `/api/users/${id}/password`, { password });
