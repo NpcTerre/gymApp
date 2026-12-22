@@ -26,8 +26,18 @@ menos de 10 segundos**, con o sin cobertura en el gimnasio.
    (`Press Plano Libre 40-10/50-8/45-8`). La interpreta el servidor y se revisa
    antes de añadirla: ejercicio reconocido, otros candidatos, series y avisos.
 
-Además: cronómetro de sesión y de descanso desde la última serie, y "Última
-vez: 60×8 ×2, 57,5×7" en cada ejercicio.
+7. **Orden de los ejercicios.** Se arrastran desde los puntos de la izquierda;
+   si se tocan sin arrastrar salen los botones Primero, Subir y Bajar. Al añadir
+   uno se elige si va al principio, tras el actual o al final.
+
+El tiempo de entreno, el de descanso desde la última serie y las series hechas
+están siempre en la cabecera mientras hay una sesión en curso, también en las
+otras pestañas y con un panel abierto. En cada ejercicio aparece además "Última
+vez: 60×8 ×2, 57,5×7".
+
+El arrastre (`src/drag-reorder.js`) usa Pointer Events, sin librerías: sólo el
+asa captura el gesto, así que deslizar la lista sigue funcionando. Las cuentas
+de posiciones están en `src/reorder.js`, con tests.
 
 ## Offline
 

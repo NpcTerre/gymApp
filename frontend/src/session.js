@@ -51,21 +51,32 @@ export function repeatFrom(previous, now = new Date(), adjust = null) {
   return draft;
 }
 
-/** Añade un ejercicio; si se conoce la última vez que se hizo, la usa como plan. */
-export function addExercise(draft, exercise, lastSets = []) {
+/**
+ * Añade un ejercicio (al final, o en la posición `at`); si se conoce la última
+ * vez que se hizo, la usa como plan.
+ */
+export function addExercise(draft, exercise, lastSets = [], at = draft.exercises.length) {
+  const added = {
+    id: uuid(),
+    exerciseId: exercise.exerciseId,
+    exerciseName: exercise.name ?? exercise.exerciseName,
+    notes: null,
+    sets: plannedFrom(lastSets),
+  };
   return {
     ...draft,
-    exercises: [
-      ...draft.exercises,
-      {
-        id: uuid(),
-        exerciseId: exercise.exerciseId,
-        exerciseName: exercise.name ?? exercise.exerciseName,
-        notes: null,
-        sets: plannedFrom(lastSets),
-      },
-    ],
+    exercises: [...draft.exercises.slice(0, at), added, ...draft.exercises.slice(at)],
   };
+}
+
+/** Cambia un ejercicio de posición; el resto conserva su orden. */
+export function moveExercise(draft, from, to) {
+  const target = Math.max(0, Math.min(draft.exercises.length - 1, to));
+  if (from === target || !draft.exercises[from]) return draft;
+  const exercises = [...draft.exercises];
+  const [moved] = exercises.splice(from, 1);
+  exercises.splice(target, 0, moved);
+  return { ...draft, exercises };
 }
 
 export function removeExercise(draft, exIndex) {
@@ -187,6 +198,19 @@ export function lastPerformedAt(draft) {
     }
   }
   return last;
+}
+
+/** Ejercicio por el que vas: el de la última serie apuntada o, si no hay ninguna, el primero. */
+export function currentExercise(draft) {
+  const last = lastPerformedAt(draft);
+  return draft.exercises.find((e) => last && e.sets.some((s) => s.done && s.performedAt === last))
+    ?? draft.exercises[0] ?? null;
+}
+
+/** Siguiente ejercicio (hacia abajo) al que le falta algo por hacer. */
+export function nextPending(draft, exIndex) {
+  return draft.exercises.slice(exIndex + 1)
+    .find((e) => e.sets.length === 0 || e.sets.some((s) => !s.done)) ?? null;
 }
 
 /** Lo que se manda a PUT /api/sessions/{id}: sólo lo hecho, sin campos del cliente. */

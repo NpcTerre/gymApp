@@ -5,6 +5,7 @@ import { useBody } from '../body-state.js';
 import { Body } from './Body.jsx';
 import { History } from './History.jsx';
 import { Progress } from './Progress.jsx';
+import { SessionBar } from './SessionBar.jsx';
 import { Workout } from './Workout.jsx';
 
 const TABS = [
@@ -19,7 +20,15 @@ function currentTab() {
   return TABS.some((t) => t.id === id) ? id : 'entreno';
 }
 
-function SyncBadge({ online, sync, loading }) {
+/** compact: durante el entreno la cabecera es para los tiempos y el aviso se queda en un icono. */
+function SyncBadge({ online, sync, loading, compact }) {
+  if (compact) {
+    const [cls, text, label] = sync.failed.length ? ['error', `⚠ ${sync.failed.length}`, `${sync.failed.length} cambios con error`]
+      : !online ? ['offline', 'Sin red', `Sin conexión, ${sync.pending} cambios pendientes`]
+        : sync.pending || loading ? ['pending', '↻', 'Sincronizando']
+          : ['ok', '✓', 'Guardado'];
+    return <span class={`badge badge-${cls}`} role="img" aria-label={label} title={label}>{text}</span>;
+  }
   if (sync.failed.length) return <span class="badge badge-error">⚠ {sync.failed.length} con error</span>;
   if (!online) return <span class="badge badge-offline">Sin conexión{sync.pending ? ` · ${sync.pending} pendientes` : ''}</span>;
   if (sync.pending) return <span class="badge badge-pending">Sincronizando {sync.pending}…</span>;
@@ -40,10 +49,12 @@ export function App({ auth }) {
   }, []);
 
   return (
-    <div class="app">
+    <div class={`app ${app.draft ? 'training' : ''}`}>
       <header class="topbar">
-        <h1>gymApp{auth?.user?.demo && <span class="tag tag-demo">demo</span>}</h1>
-        <SyncBadge online={app.online} sync={app.sync} loading={app.loading} />
+        {app.draft
+          ? <SessionBar draft={app.draft} />
+          : <h1>gymApp{auth?.user?.demo && <span class="tag tag-demo">demo</span>}</h1>}
+        <SyncBadge online={app.online} sync={app.sync} loading={app.loading} compact={!!app.draft} />
       </header>
       <main>
         {tab === 'entreno' && <Workout app={app} insights={insights} />}
@@ -51,7 +62,7 @@ export function App({ auth }) {
         {tab === 'cuerpo' && <Body body={body} app={app} />}
         {tab === 'historial' && <History app={app} auth={auth} />}
       </main>
-      <nav class="tabbar">
+      <nav class="tabbar" aria-label="Secciones">
         {TABS.map((t) => (
           <a key={t.id} href={`#${t.id}`} class={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
             <span aria-hidden="true">{t.icon}</span>
