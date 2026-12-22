@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useDragReorder } from '../drag-reorder.js';
 import { daysAgo, formatDuration } from '../format.js';
 import { ACTIONS, applySuggestion, newRecords, suggestionFor, suggestionText } from '../insights.js';
 import {
-  addExercise, doneCount, effectiveCount, formatKg, labelsFromHistory, lastPerformance, lastPerformedAt, logSet,
-  newSession, nextSetNumber, removeExercise, removeSet, repeatFrom, setNumbers, suggestNext, summarizeSets,
+  addExercise, currentExercise, doneCount, effectiveCount, formatKg, labelsFromHistory, lastPerformance, logSet,
+  moveExercise, newSession, nextPending, nextSetNumber, removeExercise, removeSet, repeatFrom, setNumbers, suggestNext, summarizeSets,
   updateSet,
 } from '../session.js';
 import { ExercisePicker } from './ExercisePicker.jsx';
@@ -12,15 +13,6 @@ import { Sheet } from './Sheet.jsx';
 import { Stepper } from './Stepper.jsx';
 
 const RIR_OPTIONS = [0, 1, 2, 3, 4];
-
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
 
 /**
  * Guarda en cada ejercicio del borrador la sugerencia y el récord de antes de
@@ -167,7 +159,47 @@ function SuggestionHint({ suggestion }) {
   );
 }
 
-function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previous, suggestion, record }) {
+/** Asa para arrastrar. Si se toca sin arrastrar, enseña los botones de mover. */
+function DragHandle({ name, position, total, expanded, events }) {
+  return (
+    <button
+      type="button"
+      class="drag-handle"
+      aria-label={`Mover ${name}, posición ${position} de ${total}`}
+      aria-expanded={expanded}
+      {...events}
+    >
+      <svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true">
+        {[4, 10, 16].map((y) => [3, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+      </svg>
+    </button>
+  );
+}
+
+/** Lo mismo que arrastrar, pero con botones. */
+function MoveButtons({ index, total, onMove }) {
+  const ref = useRef(null);
+  const move = (e, to) => {
+    const pressed = e.currentTarget;
+    onMove(index, to);
+    // al cambiar de sitio la tarjeta se pierde el foco: se devuelve para poder seguir pulsando
+    requestAnimationFrame(() => {
+      (pressed.disabled ? ref.current?.querySelector('button:not(:disabled)') : pressed)?.focus({ preventScroll: true });
+    });
+  };
+  return (
+    <div class="move-buttons" role="group" aria-label="Cambiar de posición" ref={ref}>
+      <button type="button" disabled={index === 0} onClick={(e) => move(e, 0)}>⤒ Primero</button>
+      <button type="button" disabled={index === 0} onClick={(e) => move(e, index - 1)}>↑ Subir</button>
+      <button type="button" disabled={index === total - 1} onClick={(e) => move(e, index + 1)}>↓ Bajar</button>
+    </div>
+  );
+}
+
+function ExerciseCard({
+  app, exercise, index, open, onOpen, onCompleted, onRemove, previous, suggestion, record,
+  handle, moveButtons, dragged, style,
+}) {
   const [editing, setEditing] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const cardRef = useRef(null);
@@ -181,63 +213,74 @@ function ExerciseCard({ app, exercise, index, open, onOpen, onCompleted, previou
   const update = (fn) => app.setDraft((d) => fn(d));
 
   if (!open) {
+    const missing = exercise.sets.length - done.length;
+    const complete = done.length > 0 && missing === 0;
     return (
-      <li class="card collapsed">
-        <button type="button" class="card-toggle" onClick={onOpen}>
-          <strong>{exercise.exerciseName}</strong>
-          <small>
-            {done.length ? summarizeSets(done) : 'Sin series'}
-            {exercise.sets.length > done.length && ` · faltan ${exercise.sets.length - done.length}`}
-          </small>
-        </button>
+      <li class={`card collapsed ${complete ? 'complete' : ''} ${dragged ? 'dragged' : ''}`} style={style} ref={cardRef}>
+        <div class="card-head">
+          {handle}
+          <button type="button" class="card-toggle" aria-expanded="false" onClick={onOpen}>
+            <strong>{exercise.exerciseName}</strong>
+            <small>
+              {done.length ? summarizeSets(done) : 'Sin series'}
+              {missing > 0 && ` · ${missing === 1 ? 'falta' : 'faltan'} ${missing}`}
+            </small>
+          </button>
+          {complete && <span class="card-check" role="img" aria-label="Hecho">✓</span>}
+        </div>
+        {moveButtons}
       </li>
     );
   }
 
   return (
-    <li class="card open" ref={cardRef}>
+    <li class={`card open ${dragged ? 'dragged' : ''}`} style={style} ref={cardRef}>
       <div class="card-head">
+        {handle}
         <h3>{exercise.exerciseName}</h3>
         {confirmRemove ? (
-          <button type="button" class="danger small" onClick={() => update((d) => removeExercise(d, index))}>¿Quitar?</button>
+          <button type="button" class="danger small" onClick={onRemove}>¿Quitar?</button>
         ) : (
-          <button type="button" class="icon-btn" aria-label="Quitar ejercicio" onClick={() => setConfirmRemove(true)}>🗑</button>
+          <button type="button" class="icon-btn" aria-label={`Quitar ${exercise.exerciseName}`} onClick={() => setConfirmRemove(true)}>🗑</button>
         )}
       </div>
-      {previous && (
-        <p class="hint">Última vez ({daysAgo(previous.startedAt)}): {summarizeSets(previous.sets)}</p>
-      )}
-      <SuggestionHint suggestion={suggestion} />
-      {newRecords(exercise.sets, record).map((r) => (
-        <p key={r.kind} class="record-badge">🏆 {r.kind === 'e1rm' ? `Nuevo récord de 1RM estimado: ${formatKg(r.value)} kg` : `Nunca habías movido ${formatKg(r.value)} kg aquí`}</p>
-      ))}
-      <ol class="sets">
-        {exercise.sets.map((s, i) => (
-          <li key={s.id} class={`${s.done ? 'done' : 'planned'} ${editing === i ? 'editing' : ''}`}>
-            <button type="button" disabled={!s.done} onClick={() => setEditing(editing === i ? null : i)}>
-              <span class="set-n">{numbers[i] ?? 'C'}</span>
-              <span class="set-main">
-                {numbers[i] == null && <span class="tag">calentamiento</span>}
-                {formatKg(s.weightKg)} kg × {s.reps}
-              </span>
-              <span class="set-rir">{s.done ? (s.rir != null ? `RIR ${s.rir}` : '✓') : 'previsto'}</span>
-            </button>
-          </li>
+      {moveButtons}
+      <div class="card-body">
+        {previous && (
+          <p class="hint">Última vez ({daysAgo(previous.startedAt)}): {summarizeSets(previous.sets)}</p>
+        )}
+        <SuggestionHint suggestion={suggestion} />
+        {newRecords(exercise.sets, record).map((r) => (
+          <p key={r.kind} class="record-badge">🏆 {r.kind === 'e1rm' ? `Nuevo récord de 1RM estimado: ${formatKg(r.value)} kg` : `Nunca habías movido ${formatKg(r.value)} kg aquí`}</p>
         ))}
-      </ol>
-      <SetEditor
-        exercise={exercise}
-        editing={editing}
-        onLog={(v) => {
-          update((d) => logSet(d, index, v));
-          // si era la última serie prevista, se abre el siguiente ejercicio
-          const planned = exercise.sets.filter((s) => !s.done).length;
-          if (planned === 1) onCompleted();
-        }}
-        onSave={(v) => { update((d) => updateSet(d, index, editing, v)); setEditing(null); }}
-        onDelete={() => { update((d) => removeSet(d, index, editing)); setEditing(null); }}
-        onCancel={() => setEditing(null)}
-      />
+        <ol class="sets">
+          {exercise.sets.map((s, i) => (
+            <li key={s.id} class={`${s.done ? 'done' : 'planned'} ${editing === i ? 'editing' : ''}`}>
+              <button type="button" disabled={!s.done} onClick={() => setEditing(editing === i ? null : i)}>
+                <span class="set-n">{numbers[i] ?? 'C'}</span>
+                <span class="set-main">
+                  {numbers[i] == null && <span class="tag">calentamiento</span>}
+                  {formatKg(s.weightKg)} kg × {s.reps}
+                </span>
+                <span class="set-rir">{s.done ? (s.rir != null ? `RIR ${s.rir}` : '✓') : 'previsto'}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <SetEditor
+          exercise={exercise}
+          editing={editing}
+          onLog={(v) => {
+            update((d) => logSet(d, index, v));
+            // si era la última serie prevista, se abre el siguiente ejercicio
+            const planned = exercise.sets.filter((s) => !s.done).length;
+            if (planned === 1) onCompleted();
+          }}
+          onSave={(v) => { update((d) => updateSet(d, index, editing, v)); setEditing(null); }}
+          onDelete={() => { update((d) => removeSet(d, index, editing)); setEditing(null); }}
+          onCancel={() => setEditing(null)}
+        />
+      </div>
     </li>
   );
 }
@@ -258,12 +301,12 @@ function FinishSheet({ app, onClose }) {
       </p>
       <p class="hint">El calentamiento sólo suma al tiempo de la sesión: no cuenta en series, volumen, récords ni sugerencias.</p>
       <p class="hint">¿Cómo de dura ha sido? (RPE de la sesión, opcional)</p>
-      <div class="chips">
+      <div class="chips" role="group" aria-label="RPE de la sesión">
         {[...Array(10)].map((_, i) => (
-          <button type="button" key={i} class={`chip ${rpe === i + 1 ? 'on' : ''}`} onClick={() => setRpe(rpe === i + 1 ? null : i + 1)}>{i + 1}</button>
+          <button type="button" key={i} class={`chip ${rpe === i + 1 ? 'on' : ''}`} aria-pressed={rpe === i + 1} onClick={() => setRpe(rpe === i + 1 ? null : i + 1)}>{i + 1}</button>
         ))}
       </div>
-      <textarea rows={2} placeholder="Notas (opcional)" value={notes} onInput={(e) => setNotes(e.currentTarget.value)} />
+      <textarea rows={2} placeholder="Notas (opcional)" aria-label="Notas de la sesión" value={notes} onInput={(e) => setNotes(e.currentTarget.value)} />
       <button
         type="button"
         class="primary big"
@@ -281,18 +324,48 @@ function FinishSheet({ app, onClose }) {
   );
 }
 
+/** Dónde se coloca el ejercicio que se va a añadir. */
+function PositionChoice({ value, onChange, currentName }) {
+  const options = [
+    ['first', 'Al principio'],
+    ['after', 'Tras el actual'],
+    ['last', 'Al final'],
+  ];
+  return (
+    <>
+      <div class="segmented" role="group" aria-label="Dónde añadirlo">
+        {options.map(([id, text]) => (
+          <button type="button" key={id} class={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>
+        ))}
+      </div>
+      {value === 'after' && <p class="hint">Irá justo después de {currentName}.</p>}
+    </>
+  );
+}
+
 export function Workout({ app, insights }) {
   const { draft } = app;
-  const [openIndex, setOpenIndex] = useState(0);
+  // por id y no por posición: al reordenar sigue abierto el mismo ejercicio
+  const [openId, setOpenId] = useState(null);
+  const [movingId, setMovingId] = useState(null);
+  const [addAt, setAddAt] = useState('last');
+  const [announcement, setAnnouncement] = useState('');
   const [sheet, setSheet] = useState(null);
-  const now = useNow();
+  const listRef = useRef(null);
+
+  const move = (from, to) => {
+    const { exerciseName } = draft.exercises[from];
+    app.setDraft((d) => moveExercise(d, from, to));
+    setAnnouncement(`${exerciseName}, posición ${to + 1} de ${draft.exercises.length}`);
+  };
+  const drag = useDragReorder(listRef, move);
 
   const pastHistory = useMemo(() => app.history.filter((s) => s.id !== draft?.id), [app.history, draft?.id]);
 
   if (!draft) return <StartScreen app={app} insights={insights} />;
 
-  const lastSet = lastPerformedAt(draft);
-  const count = effectiveCount(draft);
+  const total = draft.exercises.length;
+  const openExercise = draft.exercises.find((e) => e.id === openId) ?? currentExercise(draft);
 
   return (
     <div class="workout">
@@ -304,27 +377,40 @@ export function Workout({ app, insights }) {
           aria-label="Etiqueta de la sesión"
           onChange={(e) => app.setDraft({ ...draft, label: e.currentTarget.value.trim() || null })}
         />
-        <div class="session-stats">
-          <span>⏱ {formatDuration((now - Date.parse(draft.startedAt)) / 1000)}</span>
-          {lastSet && <span class="rest">Descanso {formatDuration((now - Date.parse(lastSet)) / 1000)}</span>}
-          <span>{count} series</span>
-        </div>
       </div>
+      {total > 1 && doneCount(draft) === 0 && <p class="hint">Arrastra desde los puntos para cambiar el orden, o tócalos para ver los botones.</p>}
+      <p class="sr-only" aria-live="polite">{announcement}</p>
 
       {draft.exercises.length === 0 && (
         <p class="empty">Añade el primer ejercicio o escribe la sesión con texto rápido.</p>
       )}
 
-      <ul class="cards">
+      <ul class={`cards ${drag.dragging ? 'dragging' : ''}`} ref={listRef}>
         {draft.exercises.map((e, i) => (
           <ExerciseCard
             key={e.id}
             app={app}
             exercise={e}
             index={i}
-            open={openIndex === i}
-            onOpen={() => setOpenIndex(i)}
-            onCompleted={() => i + 1 < draft.exercises.length && setOpenIndex(i + 1)}
+            open={openExercise.id === e.id}
+            onOpen={() => { setOpenId(e.id); setMovingId(null); }}
+            onCompleted={() => setOpenId((nextPending(draft, i) ?? e).id)}
+            onRemove={() => {
+              setOpenId((draft.exercises[i + 1] ?? draft.exercises[i - 1])?.id ?? null);
+              app.setDraft((d) => removeExercise(d, i));
+            }}
+            dragged={drag.dragIndex === i}
+            style={drag.itemStyle(i)}
+            handle={total > 1 && (
+              <DragHandle
+                name={e.exerciseName}
+                position={i + 1}
+                total={total}
+                expanded={movingId === e.id}
+                events={drag.handleProps(i, () => setMovingId(movingId === e.id ? null : e.id))}
+              />
+            )}
+            moveButtons={total > 1 && movingId === e.id && <MoveButtons index={i} total={total} onMove={move} />}
             previous={lastPerformance(pastHistory, e.exerciseId)}
             suggestion={e.suggestion}
             record={e.record}
@@ -333,7 +419,7 @@ export function Workout({ app, insights }) {
       </ul>
 
       <div class="actions">
-        <button type="button" onClick={() => setSheet('picker')}>＋ Ejercicio</button>
+        <button type="button" onClick={() => { setAddAt('last'); setSheet('picker'); }}>＋ Ejercicio</button>
         <button type="button" onClick={() => setSheet('quick')}>✎ Texto rápido</button>
         <button type="button" class="primary" onClick={() => setSheet('finish')}>Terminar</button>
       </div>
@@ -346,11 +432,16 @@ export function Workout({ app, insights }) {
             const prev = lastPerformance(pastHistory, ex.exerciseId);
             const plan = applySuggestion(prev?.sets.filter((s) => s.setType !== 'calentamiento'),
               suggestionFor(insights?.suggestions, ex.exerciseId, pastHistory));
-            app.setDraft(annotate(addExercise(draft, ex, plan), insights, pastHistory));
-            setOpenIndex(draft.exercises.length);
+            const at = { first: 0, after: draft.exercises.indexOf(openExercise) + 1, last: total }[addAt];
+            const next = annotate(addExercise(draft, ex, plan, at), insights, pastHistory);
+            app.setDraft(next);
+            setOpenId(next.exercises[at].id);
+            setMovingId(null);
             setSheet(null);
           }}
-        />
+        >
+          {total > 0 && <PositionChoice value={addAt} onChange={setAddAt} currentName={openExercise.exerciseName} />}
+        </ExercisePicker>
       )}
       {sheet === 'quick' && <QuickEntry app={app} onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <FinishSheet app={app} onClose={() => setSheet(null)} />}

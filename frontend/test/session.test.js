@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDoneSets, addExercise, doneCount, effectiveCount, labelsFromHistory, lastPerformance, logSet, newSession,
-  nextSetNumber, repeatFrom, sessionSeconds, setNumbers, suggestNext, summarizeSets, toPayload, updateSet,
+  addDoneSets, addExercise, currentExercise, doneCount, effectiveCount, labelsFromHistory, lastPerformance, logSet, moveExercise, newSession,
+  nextPending, nextSetNumber, repeatFrom, sessionSeconds, setNumbers, suggestNext, summarizeSets, toPayload, updateSet,
 } from '../src/session.js';
 
 const previous = {
@@ -138,5 +138,55 @@ describe('series de calentamiento', () => {
   it('sí suman al tiempo total de la sesión', () => {
     expect(sessionSeconds({ startedAt: '2026-12-14T17:00:00Z', endedAt: '2026-12-14T18:05:00Z' })).toBe(3900);
     expect(sessionSeconds({ startedAt: '2026-12-14T17:00:00Z', endedAt: null })).toBeNull();
+  });
+});
+
+describe('orden de los ejercicios', () => {
+  const names = (d) => d.exercises.map((e) => e.exerciseName).join(' ');
+  const session = () => ['A', 'B', 'C'].reduce(
+    (d, name, i) => addExercise(d, { exerciseId: i + 1, name }), newSession('Pecho'));
+
+  it('añade al final, al principio o en medio', () => {
+    const warmup = { exerciseId: 9, name: 'Cinta' };
+    expect(names(addExercise(session(), warmup))).toBe('A B C Cinta');
+    expect(names(addExercise(session(), warmup, [], 0))).toBe('Cinta A B C');
+    expect(names(addExercise(session(), warmup, [], 2))).toBe('A B Cinta C');
+  });
+
+  it('mueve hacia arriba y hacia abajo sin perder lo apuntado', () => {
+    const d = logSet(session(), 2, { weightKg: 20, reps: 10 });
+    const up = moveExercise(d, 2, 0);
+    expect(names(up)).toBe('C A B');
+    expect(up.exercises[0]).toBe(d.exercises[2]);
+    expect(names(moveExercise(d, 0, 1))).toBe('B A C');
+    expect(names(d)).toBe('A B C');
+  });
+
+  it('no se sale de la lista y, si no cambia nada, devuelve la misma sesión', () => {
+    const d = session();
+    expect(names(moveExercise(d, 0, 9))).toBe('B C A');
+    expect(moveExercise(d, 0, -1)).toBe(d);
+    expect(moveExercise(d, 1, 1)).toBe(d);
+  });
+
+  it('el orden nuevo es el que se envía al servidor', () => {
+    let d = logSet(session(), 0, { weightKg: 60, reps: 8 });
+    d = logSet(d, 2, { weightKg: 20, reps: 10 });
+    expect(toPayload(moveExercise(d, 2, 0)).exercises.map((e) => e.exerciseId)).toEqual([3, 1]);
+  });
+
+  it('el ejercicio actual es el de la última serie apuntada', () => {
+    let d = session();
+    expect(currentExercise(d).exerciseName).toBe('A');
+    d = logSet(d, 2, { weightKg: 20, reps: 10 }, new Date('2026-12-22T10:00:00Z'));
+    d = logSet(d, 1, { weightKg: 20, reps: 10 }, new Date('2026-12-22T10:05:00Z'));
+    expect(currentExercise(d).exerciseName).toBe('B');
+    expect(currentExercise(newSession())).toBeNull();
+  });
+
+  it('al completar uno pasa al siguiente que no esté hecho', () => {
+    const d = logSet(session(), 1, { weightKg: 20, reps: 10 });
+    expect(nextPending(d, 0).exerciseName).toBe('C');
+    expect(nextPending(d, 2)).toBeNull();
   });
 });

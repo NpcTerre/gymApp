@@ -11,7 +11,7 @@ import { Sheet } from './Sheet.jsx';
  * 3. Si no hay nada y hay conexión: búsqueda difusa en el servidor (erratas).
  *    Elegir uno de esos resultados guarda lo escrito como alias.
  */
-export function ExercisePicker({ app, title = 'Añadir ejercicio', onPick, onClose }) {
+export function ExercisePicker({ app, title = 'Añadir ejercicio', onPick, onClose, children }) {
   const [query, setQuery] = useState('');
   const [remote, setRemote] = useState([]);
 
@@ -43,9 +43,11 @@ export function ExercisePicker({ app, title = 'Añadir ejercicio', onPick, onClo
 
   return (
     <Sheet title={title} onClose={onClose}>
+      {children}
       <input
         class="search"
         type="search"
+        aria-label="Buscar ejercicio"
         placeholder="press plano, jalón, sentadilla…"
         value={query}
         autoFocus
