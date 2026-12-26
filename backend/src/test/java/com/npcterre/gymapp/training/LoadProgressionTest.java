@@ -84,6 +84,25 @@ class LoadProgressionTest {
             Suggestion s = suggest(assisted, day(2, "20x10r2", "20x10r3"));
             assertThat(s.action()).isEqualTo(Action.SUBIR);
             assertThat(s.weightKg()).isEqualByComparingTo("15");
+            assertThat(s.reason()).contains("baja la asistencia a 15 kg").doesNotContain("sube");
+        }
+
+        @Test
+        void sinAsistenciaYaNoHayKilosQueQuitarSeSumanRepeticiones() {
+            Params assisted = new Params(new RepRange(6, 10), new BigDecimal("5"), "corporal_asistida", null);
+            Suggestion s = suggest(assisted, day(2, "0x10r2", "0x10r3"));
+            assertThat(s.action()).isEqualTo(Action.MANTENER);
+            assertThat(s.weightKg()).isEqualByComparingTo("0");
+            assertThat(s.repsTarget()).isEqualTo(11);
+        }
+
+        @Test
+        void enLaAsistidaNoLlegarAlRangoDosVecesSubeLaAsistencia() {
+            Params assisted = new Params(new RepRange(6, 10), new BigDecimal("5"), "corporal_asistida", null);
+            Suggestion s = suggest(assisted, day(10, "20x5r0"), day(3, "20x4r0"));
+            assertThat(s.action()).isEqualTo(Action.BAJAR);
+            assertThat(s.weightKg()).isEqualByComparingTo("25");
+            assertThat(s.reason()).contains("Sube la asistencia a 25 kg");
         }
     }
 

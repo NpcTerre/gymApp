@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applySuggestion, currentGym, epley, lastActiveWeek, newRecords, suggestionFor, suggestionText, volumeRows, volumeStatus,
+  actionOf, applySuggestion, currentGym, epley, lastActiveWeek, newRecords, suggestionFor, suggestionText, volumeRows, volumeStatus,
   volumeSummary,
 } from '../src/insights.js';
 import { repeatFrom } from '../src/session.js';
@@ -113,6 +113,29 @@ describe('récords', () => {
     expect(newRecords([done(60, 8)], record)).toEqual([]);
     expect(newRecords([{ ...done(90, 10), done: false }], record)).toEqual([]);
     expect(newRecords([done(30, 10)], { ...record, loadType: 'corporal_lastre' })).toEqual([]);
+  });
+});
+
+describe('ejercicios asistidos (menos peso es mejor)', () => {
+  const asistido = { ...subir, loadType: 'corporal_asistida', weightKg: 15, previousWeightKg: 20, incrementKg: 5 };
+
+  it('progresar es quitar asistencia, y así se dice', () => {
+    expect(suggestionText(asistido)).toBe('↓ 15 kg de asistencia × 6');
+    expect(suggestionText({ ...asistido, weightKg: 0 })).toBe('↓ sin asistencia × 6');
+    expect(actionOf(asistido)).toMatchObject({ label: 'Menos asistencia', cls: 'up' });
+    expect(actionOf({ ...asistido, action: 'BAJAR' })).toMatchObject({ icon: '↑', label: 'Más asistencia', cls: 'down' });
+    expect(applySuggestion(sets([20, 10], [30, 10]), asistido).map((s) => s.weightKg)).toEqual([15, 30]);
+  });
+
+  it('el récord es la serie con menos asistencia, sin contar calentamientos', () => {
+    const record = { loadType: 'corporal_asistida', bestE1rmKg: null, maxWeightKg: 20 };
+    const done = (w, setType = 'efectiva') => ({ setType, weightKg: w, reps: 8, done: true });
+    expect(newRecords([done(25), done(15)], record)).toEqual([{ kind: 'asistencia', value: 15 }]);
+    expect(newRecords([done(0)], record)).toEqual([{ kind: 'asistencia', value: 0 }]);
+    expect(newRecords([done(30)], record)).toEqual([]);
+    expect(newRecords([done(20)], record)).toEqual([]);
+    expect(newRecords([done(10, 'calentamiento')], record)).toEqual([]);
+    expect(newRecords([], record)).toEqual([]);
   });
 });
 
