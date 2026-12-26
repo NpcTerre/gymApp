@@ -73,6 +73,9 @@ Detalles:
   (mancuernas), 5 kg (máquina), 4 kg (kettlebell). Se cambia por ejercicio.
 - **Peso corporal**: con lastre, subir es añadir lastre; en la asistida,
   subir es quitar asistencia.
+- **Ejercicios asistidos** (dominadas asistidas, curl nórdico): el peso
+  apuntado es ayuda, así que menos kilos es mejor en sugerencias, récords,
+  gráfica de asistencia y avisos. Al llegar a 0 kg se suman repeticiones.
 
 En la PWA, las sugerencias se piden al servidor cada vez que la cola de envíos
 se vacía y se guardan en el móvil, así que al **repetir sesión** el plan ya
@@ -86,9 +89,10 @@ series de hoy.
 
 Por ejercicio: mejor 1RM estimado (Epley, hasta 12 repeticiones), serie más
 pesada, sesión con más volumen y el mayor peso movido para al menos 1, 3, 5,
-8, 10, 12 y 15 repeticiones. Al apuntar una serie que supera el 1RM estimado
-o el peso máximo aparece un aviso de récord (sólo con carga externa: en
-dominadas o fondos la carga real depende del peso corporal).
+8, 10, 12 y 15 repeticiones. Al apuntar una serie que supera el 1RM estimado o
+el peso máximo aparece un aviso de récord con carga externa; en los asistidos
+el récord es la serie con menos asistencia. En dominadas o fondos con lastre
+no se avisa, porque la carga real depende del peso corporal.
 
 ## Calentamiento y cambio de gimnasio
 
