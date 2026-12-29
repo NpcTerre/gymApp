@@ -119,6 +119,29 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void aForgottenSessionNeverLastsMoreThanThreeHours() {
+        // dentro del límite se respeta la hora de fin
+        assertThat(savedEnd("2026-12-07T20:30:00Z", "2026-12-07T18:40:00Z")).isEqualTo("2026-12-07T20:30:00Z");
+        // cerrada al día siguiente: termina en la última serie
+        assertThat(savedEnd("2026-12-08T09:00:00Z", "2026-12-07T18:40:00Z")).isEqualTo("2026-12-07T18:40:00Z");
+        // con series pasadas las 3 horas: se queda en 3 horas, sin perder ninguna
+        assertThat(savedEnd("2026-12-08T09:00:00Z", "2026-12-08T08:50:00Z")).isEqualTo("2026-12-07T20:30:00Z");
+    }
+
+    /** Guarda una sesión empezada a las 17:30 y devuelve la hora de fin que queda en la base de datos. */
+    private String savedEnd(String endedAt, String lastSetAt) {
+        UUID id = UUID.randomUUID();
+        String body = session(id, UUID.randomUUID(), exerciseId("Press banca con barra"),
+                UUID.randomUUID(), UUID.randomUUID(), 8)
+            .replace("\"startedAt\"", "\"endedAt\": \"" + endedAt + "\", \"startedAt\"")
+            .replace("\"rir\": 2", "\"rir\": 2, \"performedAt\": \"" + lastSetAt + "\"");
+        assertThat(put(id, body)).hasStatusOk();
+        assertThat(countSets(id)).isEqualTo(2);
+        return jdbc.sql("SELECT ended_at FROM workout_session WHERE id = :id").param("id", id)
+            .query(java.time.OffsetDateTime.class).single().toInstant().toString();
+    }
+
+    @Test
     void repeatReturnsADraftWithNewIdsAndPreviousWeights() {
         UUID sessionId = UUID.randomUUID();
         long squat = exerciseId("Sentadilla con barra");

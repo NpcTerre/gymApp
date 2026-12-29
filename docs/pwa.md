@@ -35,6 +35,12 @@ están siempre en la cabecera mientras hay una sesión en curso, también en las
 otras pestañas y con un panel abierto. En cada ejercicio aparece además "Última
 vez: 60×8 ×2, 57,5×7".
 
+**Máximo 3 horas.** Si se olvida pulsar *Terminar*, el entreno se cierra solo a
+las 3 horas de empezar (o al volver a abrir la app, si estaba cerrada). Las
+series hechas se guardan y la duración llega hasta la última serie, nunca más
+de 3 horas; si no había ninguna serie, se descarta. Al volver, la pantalla de
+inicio lo avisa. El servidor aplica el mismo tope a la hora de fin.
+
 El arrastre (`src/drag-reorder.js`) usa Pointer Events, sin librerías: sólo el
 asa captura el gesto, así que deslizar la lista sigue funcionando. Las cuentas
 de posiciones están en `src/reorder.js`, con tests.

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useDragReorder } from '../drag-reorder.js';
-import { daysAgo, formatDuration } from '../format.js';
+import { daysAgo, formatDay, formatDuration } from '../format.js';
 import { actionOf, applySuggestion, isAssisted, loadText, newRecords, suggestionFor, suggestionText } from '../insights.js';
 import {
   addExercise, currentExercise, doneCount, effectiveCount, formatKg, labelsFromHistory, lastPerformance, logSet,
-  moveExercise, newSession, nextPending, nextSetNumber, removeExercise, removeSet, repeatFrom, setNumbers, suggestNext, summarizeSets,
+  moveExercise, newSession, nextPending, nextSetNumber, removeExercise, removeSet, repeatFrom, sessionSeconds, setNumbers, suggestNext, summarizeSets,
   updateSet,
 } from '../session.js';
 import { ExercisePicker } from './ExercisePicker.jsx';
@@ -30,6 +30,23 @@ function annotate(draft, insights, history) {
   };
 }
 
+/** La sesión anterior se quedó abierta y la app la cerró al llegar a las 3 horas. */
+function AutoClosedNotice({ closed, onDismiss }) {
+  const seconds = sessionSeconds(closed);
+  return (
+    <section class="insight" role="status">
+      <p>
+        Tu entreno {closed.label ? `“${closed.label}” ` : ''}del {formatDay(closed.startedAt)} se quedó abierto y se ha
+        cerrado solo al pasar de 3 horas.{' '}
+        {closed.saved
+          ? `Tus series están guardadas${seconds != null ? ` y cuenta hasta la última: ${formatDuration(seconds)}` : ''}.`
+          : 'No tenía ninguna serie apuntada, así que no se ha guardado.'}
+      </p>
+      <button type="button" class="small" onClick={onDismiss}>Entendido</button>
+    </section>
+  );
+}
+
 /** Pantalla sin sesión en curso: repetir una anterior (lo habitual) o empezar de cero. */
 function StartScreen({ app, insights }) {
   const [label, setLabel] = useState('');
@@ -42,6 +59,7 @@ function StartScreen({ app, insights }) {
 
   return (
     <div class="start">
+      {app.autoClosed && <AutoClosedNotice closed={app.autoClosed} onDismiss={app.dismissAutoClosed} />}
       {templates.length > 0 && (
         <section>
           <h2>Repetir sesión</h2>
@@ -361,6 +379,9 @@ export function Workout({ app, insights }) {
   const [announcement, setAnnouncement] = useState('');
   const [sheet, setSheet] = useState(null);
   const listRef = useRef(null);
+
+  // si la sesión se cierra sola con un panel abierto, que no reaparezca en la siguiente
+  useEffect(() => setSheet(null), [draft?.id]);
 
   const move = (from, to) => {
     const { exerciseName } = draft.exercises[from];
