@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDoneSets, addExercise, currentExercise, doneCount, effectiveCount, labelsFromHistory, lastPerformance, logSet, moveExercise, newSession,
-  nextPending, nextSetNumber, repeatFrom, sessionSeconds, setNumbers, suggestNext, summarizeSets, toPayload, updateSet,
+  addDoneSets, addExercise, currentExercise, doneCount, effectiveCount, labelsFromHistory, lastPerformance, logSet, moveExercise, msUntilAutoClose, newSession,
+  nextPending, nextSetNumber, repeatFrom, sessionEnd, sessionSeconds, setNumbers, suggestNext, summarizeSets, toPayload, updateSet,
 } from '../src/session.js';
 
 const previous = {
@@ -188,5 +188,34 @@ describe('orden de los ejercicios', () => {
     const d = logSet(session(), 1, { weightKg: 20, reps: 10 });
     expect(nextPending(d, 0).exerciseName).toBe('C');
     expect(nextPending(d, 2)).toBeNull();
+  });
+});
+
+describe('máximo de 3 horas', () => {
+  const start = new Date('2026-12-28T17:00:00.000Z');
+  const at = (hhmm) => new Date(`2026-12-28T${hhmm}:00.000Z`);
+  const session = (...times) => times.reduce(
+    (d, t) => logSet(d, 0, { weightKg: 60, reps: 8 }, t),
+    addExercise(newSession('Pecho', start), { exerciseId: 1, name: 'Press' }));
+
+  it('se cierra justo a las 3 horas de empezar', () => {
+    expect(msUntilAutoClose(session(), at('19:59'))).toBe(60_000);
+    expect(msUntilAutoClose(session(), at('20:00'))).toBe(0);
+    expect(msUntilAutoClose(session(), new Date('2026-12-30T09:00:00Z'))).toBe(0);
+  });
+
+  it('dentro del límite termina a la hora en que se pulsa Terminar', () => {
+    expect(sessionEnd(session(at('17:10')), at('18:15'))).toBe(at('18:15').toISOString());
+  });
+
+  it('si se olvidó, termina en la última serie', () => {
+    expect(sessionEnd(session(at('17:10'), at('18:05')), new Date('2026-12-30T09:00:00Z'))).toBe(at('18:05').toISOString());
+  });
+
+  it('nunca pasa de 3 horas ni acaba antes de empezar', () => {
+    const late = new Date('2026-12-29T09:00:00Z');
+    expect(sessionEnd(session(at('17:10'), new Date('2026-12-29T08:00:00Z')), late)).toBe(at('20:00').toISOString());
+    expect(sessionEnd(session(), late)).toBe(at('20:00').toISOString());
+    expect(sessionEnd(session(at('16:50')), late)).toBe(start.toISOString());
   });
 });

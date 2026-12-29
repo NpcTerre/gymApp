@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { apiGet, sendOp } from './api.js';
 import { createOutbox } from './outbox.js';
 import { normalize } from './search.js';
-import { doneCount, toPayload } from './session.js';
+import { doneCount, msUntilAutoClose, sessionEnd, toPayload } from './session.js';
 import { load, save } from './storage.js';
 
 const HISTORY_SIZE = 60;
@@ -44,6 +44,8 @@ export function pendingDeletes(ops) {
 
 export function useAppState() {
   const [draft, setDraft] = usePersistentState('draft', null);
+  // Aviso de que la última sesión se cerró sola: { label, startedAt, endedAt, saved }
+  const [autoClosed, setAutoClosed] = usePersistentState('autoClosed', null);
   const [history, setHistory] = usePersistentState('history', []);
   const [catalog, setCatalog] = usePersistentState('catalog', []);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -120,7 +122,7 @@ export function useAppState() {
 
   const finishDraft = useCallback((extra) => {
     if (!draft) return;
-    const finished = { ...draft, ...extra, endedAt: new Date().toISOString() };
+    const finished = { ...draft, ...extra, endedAt: sessionEnd(draft) };
     queueSession(finished);
     const payload = toPayload(finished);
     const names = new Map(finished.exercises.map((e) => [e.id, e.exerciseName]));
@@ -142,6 +144,27 @@ export function useAppState() {
     setHistory((h) => h.filter((s) => s.id !== draft.id));
     setDraft(null);
   }, [draft, outbox]);
+
+  // Sesión olvidada: a las 3 horas se cierra sola con lo apuntado (o se descarta
+  // si no hay nada). Con el móvil bloqueado los temporizadores se paran, así que
+  // también se comprueba al abrir la app y al volver a ella.
+  useEffect(() => {
+    if (!draft) return undefined;
+    const closeIfOverdue = () => {
+      if (msUntilAutoClose(draft) > 0) return;
+      const saved = doneCount(draft) > 0;
+      setAutoClosed({ label: draft.label, startedAt: draft.startedAt, endedAt: sessionEnd(draft), saved });
+      if (saved) finishDraft();
+      else discardDraft();
+    };
+    closeIfOverdue();
+    const timer = setTimeout(closeIfOverdue, msUntilAutoClose(draft));
+    document.addEventListener('visibilitychange', closeIfOverdue);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', closeIfOverdue);
+    };
+  }, [draft, finishDraft, discardDraft]);
 
   /** Borra un entrenamiento ya terminado (también sin red: el borrado se envía al volver). */
   const deleteSession = useCallback((id) => {
@@ -174,6 +197,7 @@ export function useAppState() {
   }, [outbox]);
 
   return {
+    autoClosed, dismissAutoClosed: () => setAutoClosed(null),
     draft, setDraft, finishDraft, discardDraft, deleteSession, queue,
     history, catalog, online, sync, loading, learnAlias, refresh,
     dismissFailed: outbox.dismissFailed,

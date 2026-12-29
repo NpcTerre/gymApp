@@ -9,6 +9,9 @@ import { normalize } from './search.js';
 
 export const DEFAULT_REPS = 8;
 
+/** Lo máximo que dura un entreno: pasado este tiempo la app lo cierra sola (el servidor aplica el mismo tope). */
+export const MAX_SESSION_MS = 3 * 60 * 60 * 1000;
+
 export function newSession(label = '', now = new Date()) {
   return {
     id: uuid(),
@@ -198,6 +201,23 @@ export function lastPerformedAt(draft) {
     }
   }
   return last;
+}
+
+/** Milisegundos que le quedan a la sesión antes de cerrarse sola (0 = ya toca). */
+export function msUntilAutoClose(draft, now = new Date()) {
+  return Math.max(0, Date.parse(draft.startedAt) + MAX_SESSION_MS - now.getTime());
+}
+
+/**
+ * Hora de fin de la sesión. Si se ha pasado del máximo es que se quedó abierta:
+ * se toma la última serie apuntada, y nunca más de 3 horas desde el inicio.
+ */
+export function sessionEnd(draft, now = new Date()) {
+  if (msUntilAutoClose(draft, now) > 0) return now.toISOString();
+  const start = Date.parse(draft.startedAt);
+  const limit = start + MAX_SESSION_MS;
+  const last = lastPerformedAt(draft);
+  return new Date(last ? Math.min(Math.max(Date.parse(last), start), limit) : limit).toISOString();
 }
 
 /** Ejercicio por el que vas: el de la última serie apuntada o, si no hay ninguna, el primero. */

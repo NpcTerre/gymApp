@@ -1,9 +1,11 @@
 package com.npcterre.gymapp.workout;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -20,6 +22,9 @@ import com.npcterre.gymapp.training.GymService;
 
 @Service
 public class SessionService {
+
+    /** Lo máximo que dura un entreno (el mismo tope que MAX_SESSION_MS en la PWA). */
+    static final Duration MAX_DURATION = Duration.ofHours(3);
 
     private final WorkoutSessionRepository sessions;
     private final ExerciseRepository exercises;
@@ -54,7 +59,7 @@ public class SessionService {
             // Una sesión nueva se guarda en el gimnasio actual; al reenviarla lo conserva.
             .orElseGet(() -> new WorkoutSession(dto.id(), userId, gyms.currentGymId(userId).orElse(null)));
 
-        session.update(dto.label(), dto.startedAt(), dto.endedAt(), dto.sessionRpe(), dto.notes());
+        session.update(dto.label(), dto.startedAt(), cappedEnd(dto), dto.sessionRpe(), dto.notes());
         for (SessionDto.ExerciseEntry entry : dto.exercises()) {
             SessionExercise se = session.addExercise(entry.id(), entry.exerciseId(), entry.notes());
             for (SessionDto.SetEntry set : entry.sets()) {
@@ -108,6 +113,30 @@ public class SessionService {
                         .toList()))
             .toList();
         return new SessionDto(UUID.randomUUID(), previous.label(), Instant.now(), null, null, null, entries);
+    }
+
+    /**
+     * Hora de fin sin pasar del máximo. Una sesión más larga es una que se quedó
+     * abierta: termina en su última serie y, como mucho, a las 3 horas. Se corrige
+     * en vez de rechazarla para no perder las series de quien use una versión
+     * antigua de la app o las tenga en la cola sin enviar.
+     */
+    private static Instant cappedEnd(SessionDto dto) {
+        Instant start = dto.startedAt();
+        Instant limit = start.plus(MAX_DURATION);
+        if (dto.endedAt() == null || !dto.endedAt().isAfter(limit)) {
+            return dto.endedAt();
+        }
+        Instant last = dto.exercises().stream()
+            .flatMap(e -> e.sets().stream())
+            .map(SessionDto.SetEntry::performedAt)
+            .filter(Objects::nonNull)
+            .max(Instant::compareTo)
+            .orElse(limit);
+        if (last.isBefore(start)) {
+            return start;
+        }
+        return last.isAfter(limit) ? limit : last;
     }
 
     private void validateExercises(UUID userId, Collection<Long> ids) {
