@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { apiGet } from '../api.js';
 import { formatShortDate } from '../format.js';
 import {
-  ACTIONS, AREA_LABELS, GOALS, currentGym, lastActiveWeek, suggestionText, volumeRows, volumeSummary,
+  AREA_LABELS, GOALS, actionOf, currentGym, lastActiveWeek, loadText, suggestionText, volumeRows, volumeSummary,
 } from '../insights.js';
 import { isoDay } from '../body.js';
 import { formatKg } from '../session.js';
@@ -141,15 +141,15 @@ export function SuggestionList({ suggestions, limit = 8, onPick }) {
       <ul class="pick-list">
         {shown.map((s) => (
           <li key={s.exerciseId}>
-            <details class={`suggestion ${ACTIONS[s.action].cls}`}>
+            <details class={`suggestion ${actionOf(s).cls}`}>
               <summary>
-                <span class="suggestion-tag">{ACTIONS[s.action].label}</span>
+                <span class="suggestion-tag">{actionOf(s).label}</span>
                 <span class="suggestion-name">{s.exerciseName}</span>
                 <strong>{suggestionText(s)}</strong>
               </summary>
               <p>{s.reason}</p>
               <p class="hint">
-                Última vez: {formatShortDate(s.basedOnDay)} con {formatKg(s.previousWeightKg)} kg · rango {s.repMin}–{s.repMax}
+                Última vez: {formatShortDate(s.basedOnDay)} · {loadText(s.previousWeightKg, s.loadType)} · rango {s.repMin}–{s.repMax}
                 {onPick && <> · <button type="button" class="link inline" onClick={() => onPick(s)}>ver progreso</button></>}
               </p>
             </details>

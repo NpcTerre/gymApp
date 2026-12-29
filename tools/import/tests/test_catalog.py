@@ -82,3 +82,11 @@ def test_curl_predicador_en_maquina_de_discos(cat):
     assert e.nombre == "Curl predicador en máquina de discos"
     assert e.material == "maquina_discos"
     assert cat.exacto("curl predicador").nombre == "Curl predicador en máquina"
+
+
+def test_extension_de_cuadriceps_por_maquina_y_curl_nordico(cat):
+    assert cat.exacto("Extensión de cuádriceps").nombre == "Extensión de cuádriceps en máquina"  # V11: nombre antiguo como alias
+    assert cat.exacto("extension cuadriceps discos").material == "maquina_discos"
+    assert cat.exacto("extension cuadriceps polea").material == "polea"
+    assert cat.exacto("nordico").nombre == "Curl nórdico"
+    assert cat.exacto("belt squat") is cat.exacto("maquina cinturon")

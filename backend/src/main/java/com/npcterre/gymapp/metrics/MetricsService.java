@@ -87,6 +87,7 @@ public class MetricsService {
 
     /**
      * Récords de cada ejercicio: mejor 1RM estimado, serie más pesada y sesión con más volumen.
+     * En los asistidos, la "más pesada" es la de menos asistencia.
      * En poleas, máquinas y multipower sólo cuentan las sesiones del gimnasio actual.
      */
     public List<ExerciseRecords> records(UUID userId) {
@@ -102,7 +103,8 @@ public class MetricsService {
                 heaviest AS (
                     SELECT DISTINCT ON (exercise_id) exercise_id, weight_kg, reps, local_day
                     FROM eff
-                    ORDER BY exercise_id, weight_kg DESC, reps DESC, local_day
+                    ORDER BY exercise_id, CASE WHEN load_type = 'corporal_asistida' THEN -weight_kg ELSE weight_kg END DESC,
+                             reps DESC, local_day
                 ),
                 sessions AS (
                     SELECT exercise_id, local_day, started_at, best_e1rm_kg, volume_kg
@@ -135,14 +137,15 @@ public class MetricsService {
             .list();
     }
 
-    /** Récords por repeticiones: el mayor peso movido para al menos N repeticiones (mismo criterio de gimnasio). */
+    /** Récords por repeticiones: el mayor peso (o la menor asistencia) para al menos N repeticiones (mismo criterio de gimnasio). */
     public List<RepRecord> repRecords(UUID userId, long exerciseId) {
         return jdbc.sql("""
                 SELECT DISTINCT ON (r.reps) r.reps, m.weight_kg, m.reps AS done_reps, m.local_day
                 FROM unnest(ARRAY[1, 3, 5, 8, 10, 12, 15]) AS r(reps)
                 JOIN v_set_metrics m ON m.reps >= r.reps
                 WHERE m.user_id = :user AND m.exercise_id = :exercise AND m.is_effective AND m.comparable_here
-                ORDER BY r.reps, m.weight_kg DESC, m.reps DESC, m.local_day
+                ORDER BY r.reps, CASE WHEN m.load_type = 'corporal_asistida' THEN -m.weight_kg ELSE m.weight_kg END DESC,
+                         m.reps DESC, m.local_day
                 """)
             .param("user", userId)
             .param("exercise", exerciseId)

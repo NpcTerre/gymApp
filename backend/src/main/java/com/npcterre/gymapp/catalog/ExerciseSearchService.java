@@ -110,29 +110,29 @@ public class ExerciseSearchService {
     @Transactional(readOnly = true)
     public List<CatalogEntry> catalog(UUID userId) {
         return jdbc.sql("""
-                SELECT e.id, e.name, e.equipment, em.muscle_code, e.is_warmup,
+                SELECT e.id, e.name, e.equipment, em.muscle_code, e.is_warmup, e.load_type,
                        array_agg(a.alias ORDER BY a.alias) FILTER (WHERE a.alias IS NOT NULL) AS aliases
                 FROM exercise e
                 JOIN exercise_muscle em ON em.exercise_id = e.id AND em.role = 'primario'
                 LEFT JOIN exercise_alias a ON a.exercise_id = e.id
                      AND (a.owner_id IS NULL OR a.owner_id = :user)
                 WHERE e.owner_id IS NULL OR e.owner_id = :user
-                GROUP BY e.id, e.name, e.equipment, em.muscle_code, e.is_warmup
+                GROUP BY e.id, e.name, e.equipment, em.muscle_code, e.is_warmup, e.load_type
                 ORDER BY e.name
                 """)
             .param("user", userId)
             .query((rs, row) -> {
-                java.sql.Array array = rs.getArray(6);
+                java.sql.Array array = rs.getArray(7);
                 List<String> aliases = array == null ? List.of() : List.of((String[]) array.getArray());
                 return new CatalogEntry(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getBoolean(5), aliases);
+                        rs.getBoolean(5), rs.getString(6), aliases);
             })
             .list();
     }
 
     /** Un ejercicio del catálogo con todas las formas de escribirlo. */
     public record CatalogEntry(long exerciseId, String name, String equipment, String primaryMuscle,
-                               boolean warmup, List<String> aliases) {
+                               boolean warmup, String loadType, List<String> aliases) {
     }
 
     /** Guarda un alias del usuario. Si ya existía para él, lo reasigna. */

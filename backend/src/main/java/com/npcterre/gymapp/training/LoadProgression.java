@@ -36,6 +36,9 @@ import com.npcterre.gymapp.training.TrainingGoal.RepRange;
  *   <li><b>Dentro del rango.</b> Mismo peso, una repetición más.</li>
  * </ol>
  *
+ * <p>En los ejercicios asistidos (dominadas asistidas, curl nórdico) el peso
+ * es ayuda: progresar es quitar kilos y, al llegar a 0, sumar repeticiones.
+ *
  * <p>Tras un parón sólo cuentan las sesiones posteriores: los pesos de antes
  * no se usan para progresar, sólo como techo de la <b>recalibración</b>.
  * Mientras se esté por debajo del 90 % del último peso de antes del parón y
@@ -128,7 +131,8 @@ public final class LoadProgression {
                 BigDecimal target = easier(w, DELOAD, p);
                 return new Suggestion(Action.BAJAR, target, w, range.max(), Confidence.MEDIA, rirMissing,
                         "Tu 1RM estimado lleva dos sesiones un " + pct + " % por debajo de tu mejor marca reciente. "
-                                + "Descarga a " + kg(target) + " y vuelve a subir desde ahí. Si coincide con exámenes "
+                                + "Descarga " + (p.assisted() ? with(target, p) : "a " + kg(target))
+                                + " y vuelve a progresar desde ahí. Si coincide con exámenes "
                                 + "o poco sueño, es normal.",
                         last, daysOff);
             }
@@ -143,27 +147,34 @@ public final class LoadProgression {
             if (twice) {
                 BigDecimal target = p.assisted() ? w.add(p.incrementKg()) : w.subtract(p.incrementKg()).max(BigDecimal.ZERO);
                 return new Suggestion(Action.BAJAR, target, w, range.min(), Confidence.ALTA, rirMissing,
-                        "Dos sesiones seguidas sin llegar a " + range.min() + " repeticiones con " + kg(w)
-                                + ". Baja a " + kg(target) + " y trabaja en el rango " + rangeText(range) + ".",
+                        "Dos sesiones seguidas sin llegar a " + range.min() + " repeticiones " + with(w, p)
+                                + (p.assisted() ? ". Sube la asistencia a " : ". Baja a ") + kg(target)
+                                + " y trabaja en el rango " + rangeText(range) + ".",
                         last, daysOff);
             }
             return new Suggestion(Action.MANTENER, w, w, range.min(), Confidence.MEDIA, rirMissing,
-                    "No llegaste a " + range.min() + " repeticiones en todas las series. Repite " + kg(w)
+                    "No llegaste a " + range.min() + " repeticiones en todas las series. Repite " + load(w, p)
                             + " e intenta llegar al mínimo del rango (" + rangeText(range) + ").",
                     last, daysOff);
         }
 
         // doble progresión
         if (minReps >= range.max()) {
+            if (p.assisted() && w.signum() == 0) {
+                return new Suggestion(Action.MANTENER, w, w, minReps + 1, rirMissing ? Confidence.MEDIA : Confidence.ALTA,
+                        rirMissing, "Ya lo haces sin asistencia y llegas a " + range.max()
+                                + " repeticiones: sigue sumando repeticiones.",
+                        last, daysOff);
+            }
             boolean hardSet = withRir.stream().anyMatch(s -> s.rir().intValue() < MIN_RIR_TO_PROGRESS);
             if (hardSet) {
                 return new Suggestion(Action.MANTENER, w, w, range.max(), Confidence.ALTA, false,
                         "Llegaste a " + range.max() + " repeticiones, pero con menos de 2 en reserva. Consolida "
-                                + kg(w) + " una sesión más antes de subir.",
+                                + load(w, p) + " una sesión más antes de " + (p.assisted() ? "quitar asistencia." : "subir."),
                         last, daysOff);
             }
             BigDecimal target = harder(w, p.incrementKg(), p);
-            String why = "Hiciste " + range.max() + " o más repeticiones en todas las series con " + kg(w);
+            String why = "Hiciste " + range.max() + " o más repeticiones en todas las series " + with(w, p);
             boolean easy = !withRir.isEmpty() && withRir.size() == top.size()
                     && withRir.stream().allMatch(s -> s.rir().intValue() >= MIN_RIR_TO_RECALIBRATE);
             if (beforeGap != null && easy && !p.assisted()) {
@@ -179,15 +190,22 @@ public final class LoadProgression {
             String tail = rirMissing
                     ? ". Sin RIR apuntado, se aplica la doble progresión clásica; si alguna serie fue al fallo, repite el peso."
                     : ".";
+            String next = !p.assisted() ? "sube a " + kg(target)
+                    : target.signum() == 0 ? "prueba sin asistencia" : "baja la asistencia a " + kg(target);
             return new Suggestion(Action.SUBIR, target, w, range.min(), rirMissing ? Confidence.MEDIA : Confidence.ALTA,
-                    rirMissing, why + ": sube a " + kg(target) + " y vuelve a " + range.min() + " repeticiones" + tail,
+                    rirMissing, why + ": " + next + " y vuelve a " + range.min() + " repeticiones" + tail,
                     last, daysOff);
         }
 
         int next = Math.min(range.max(), minReps + 1);
+        if (p.assisted() && w.signum() == 0) {
+            return new Suggestion(Action.MANTENER, w, w, next, rirMissing ? Confidence.MEDIA : Confidence.ALTA, rirMissing,
+                    "Dentro del rango (" + rangeText(range) + ") y sin asistencia: busca " + next + " repeticiones.",
+                    last, daysOff);
+        }
         return new Suggestion(Action.MANTENER, w, w, next, rirMissing ? Confidence.MEDIA : Confidence.ALTA, rirMissing,
-                "Dentro del rango (" + rangeText(range) + "): mismo peso y busca " + next
-                        + " repeticiones. Subirás cuando hagas " + range.max() + " en todas las series"
+                "Dentro del rango (" + rangeText(range) + "): " + (p.assisted() ? "misma asistencia" : "mismo peso") + " y busca " + next
+                        + " repeticiones. " + (p.assisted() ? "Quitarás asistencia" : "Subirás") + " cuando hagas " + range.max() + " en todas las series"
                         + " con 2 o más en reserva.",
                 last, daysOff);
     }
@@ -255,6 +273,17 @@ public final class LoadProgression {
 
     static String kg(BigDecimal kg) {
         return kg.stripTrailingZeros().toPlainString().replace('.', ',') + " kg";
+    }
+
+    /** "60 kg"; en la asistida, "20 kg de asistencia" o "sin asistencia". */
+    private static String load(BigDecimal w, Params p) {
+        if (!p.assisted()) return kg(w);
+        return w.signum() == 0 ? "sin asistencia" : kg(w) + " de asistencia";
+    }
+
+    /** Como {@link #load}, con la preposición: "con 60 kg", "sin asistencia". */
+    private static String with(BigDecimal w, Params p) {
+        return p.assisted() && w.signum() == 0 ? load(w, p) : "con " + load(w, p);
     }
 
     private static String rangeText(RepRange r) {

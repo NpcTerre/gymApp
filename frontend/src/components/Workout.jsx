@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useDragReorder } from '../drag-reorder.js';
 import { daysAgo, formatDuration } from '../format.js';
-import { ACTIONS, applySuggestion, newRecords, suggestionFor, suggestionText } from '../insights.js';
+import { actionOf, applySuggestion, isAssisted, loadText, newRecords, suggestionFor, suggestionText } from '../insights.js';
 import {
   addExercise, currentExercise, doneCount, effectiveCount, formatKg, labelsFromHistory, lastPerformance, logSet,
   moveExercise, newSession, nextPending, nextSetNumber, removeExercise, removeSet, repeatFrom, setNumbers, suggestNext, summarizeSets,
@@ -85,7 +85,7 @@ function StartScreen({ app, insights }) {
 }
 
 /** Editor de la serie: viene relleno con lo previsto; un toque en "Apuntar" y listo. */
-function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
+function SetEditor({ exercise, loadType, editing, onLog, onSave, onDelete, onCancel }) {
   const initial = editing != null ? exercise.sets[editing] : suggestNext(exercise);
   const [v, setV] = useState(initial);
   const doneSets = exercise.sets.filter((s) => s.done).length;
@@ -103,7 +103,7 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
   return (
     <div class="editor">
       <div class="editor-grid">
-        <Stepper label="Peso" suffix="kg" value={v.weightKg} step={2.5} onChange={(weightKg) => setV({ ...v, weightKg })} />
+        <Stepper label={isAssisted(loadType) ? 'Asistencia' : 'Peso'} suffix="kg" value={v.weightKg} step={2.5} onChange={(weightKg) => setV({ ...v, weightKg })} />
         <Stepper label="Reps" value={v.reps} step={1} min={1} decimals={0} onChange={(reps) => setV({ ...v, reps })} />
       </div>
       <div class="chips" role="group" aria-label="Repeticiones en reserva">
@@ -130,7 +130,7 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
       </div>
       {editing == null ? (
         <button type="button" class="primary big" onClick={() => onLog(v)}>
-          ✓ {setLabel} · {formatKg(v.weightKg)} kg × {v.reps}
+          ✓ {setLabel} · {loadText(v.weightKg, loadType)} × {v.reps}
         </button>
       ) : (
         <div class="row">
@@ -146,7 +146,7 @@ function SetEditor({ exercise, editing, onLog, onSave, onDelete, onCancel }) {
 /** "↑ 62,5 kg × 6" y, al tocar, el porqué. */
 function SuggestionHint({ suggestion }) {
   if (!suggestion) return null;
-  const a = ACTIONS[suggestion.action];
+  const a = actionOf(suggestion);
   return (
     <details class={`suggestion ${a.cls}`}>
       <summary>
@@ -157,6 +157,12 @@ function SuggestionHint({ suggestion }) {
       <p>{suggestion.reason}</p>
     </details>
   );
+}
+
+function recordText({ kind, value }) {
+  if (kind === 'e1rm') return `Nuevo récord de 1RM estimado: ${formatKg(value)} kg`;
+  if (kind === 'asistencia') return value === 0 ? 'Primera vez sin asistencia' : `Nunca lo habías hecho con tan poca asistencia: ${formatKg(value)} kg`;
+  return `Nunca habías movido ${formatKg(value)} kg aquí`;
 }
 
 /** Asa para arrastrar. Si se toca sin arrastrar, enseña los botones de mover. */
@@ -203,6 +209,7 @@ function ExerciseCard({
   const [editing, setEditing] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const cardRef = useRef(null);
+  const loadType = app.catalog.find((e) => e.exerciseId === exercise.exerciseId)?.loadType;
   const done = exercise.sets.filter((s) => s.done);
   const numbers = setNumbers(exercise.sets);
 
@@ -251,7 +258,7 @@ function ExerciseCard({
         )}
         <SuggestionHint suggestion={suggestion} />
         {newRecords(exercise.sets, record).map((r) => (
-          <p key={r.kind} class="record-badge">🏆 {r.kind === 'e1rm' ? `Nuevo récord de 1RM estimado: ${formatKg(r.value)} kg` : `Nunca habías movido ${formatKg(r.value)} kg aquí`}</p>
+          <p key={r.kind} class="record-badge">🏆 {recordText(r)}</p>
         ))}
         <ol class="sets">
           {exercise.sets.map((s, i) => (
@@ -260,15 +267,17 @@ function ExerciseCard({
                 <span class="set-n">{numbers[i] ?? 'C'}</span>
                 <span class="set-main">
                   {numbers[i] == null && <span class="tag">calentamiento</span>}
-                  {formatKg(s.weightKg)} kg × {s.reps}
+                  {loadText(s.weightKg, loadType)} × {s.reps}
                 </span>
                 <span class="set-rir">{s.done ? (s.rir != null ? `RIR ${s.rir}` : '✓') : 'previsto'}</span>
               </button>
             </li>
           ))}
         </ol>
+        {isAssisted(loadType) && <p class="hint">Aquí el peso te ayuda: cuanto menos pongas, mejor.</p>}
         <SetEditor
           exercise={exercise}
+          loadType={loadType}
           editing={editing}
           onLog={(v) => {
             update((d) => logSet(d, index, v));

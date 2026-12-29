@@ -280,6 +280,56 @@ class TrainingIntegrationTest {
             .hasPathSatisfying("$[0].name", v -> v.assertThat().isEqualTo("Jalón al pecho agarre neutro"));
     }
 
+    @Test
+    void enElCurlNordicoMenosPesoEsMejorMarca() {
+        long ex = exerciseId("Curl nórdico");
+        saveSession(ex, Instant.now().minus(10, ChronoUnit.DAYS), "30", 12, 2, 2);
+        saveSession(ex, Instant.now().minus(3, ChronoUnit.DAYS), "20", 12, 2, 2);
+
+        assertThat(mvc.get().uri("/api/exercises/catalog"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)].loadType".formatted(ex), v -> v.assertThat().asArray().containsExactly("corporal_asistida"));
+        assertThat(mvc.get().uri("/api/metrics/records"))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.exerciseId == %d)].maxWeightKg".formatted(ex), v -> v.assertThat().asArray().containsExactly(20.0));
+        assertThat(mvc.get().uri("/api/metrics/records/{id}/reps", ex))
+            .bodyJson()
+            .hasPathSatisfying("$[?(@.reps == 10)].weightKg", v -> v.assertThat().asArray().containsExactly(20.0));
+        assertThat(mvc.get().uri("/api/training/load-suggestions/{id}", ex))
+            .bodyJson()
+            .hasPathSatisfying("$.action", v -> v.assertThat().isEqualTo("SUBIR"))
+            .hasPathSatisfying("$.weightKg", v -> v.assertThat().asNumber().satisfies(n -> assertThat(n.doubleValue()).isEqualTo(15.0)));
+
+        // Con dos asistencias en la misma sesión, la gráfica se queda con la menor
+        UUID id = UUID.randomUUID();
+        String body = """
+                {"id": "%s", "label": "Pierna", "startedAt": "%s",
+                 "exercises": [{"id": "%s", "exerciseId": %d, "sets": [
+                   {"id": "%s", "setType": "efectiva", "weightKg": 25, "reps": 8},
+                   {"id": "%s", "setType": "efectiva", "weightKg": 15, "reps": 6}
+                 ]}]}
+                """.formatted(id, Instant.now().minus(1, ChronoUnit.HOURS), UUID.randomUUID(), ex, UUID.randomUUID(), UUID.randomUUID());
+        assertThat(mvc.put().uri("/api/sessions/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/metrics/progression/{id}", ex))
+            .bodyJson()
+            .hasPathSatisfying("$[*].topWeightKg", v -> v.assertThat().asArray().containsExactly(30.0, 20.0, 15.0));
+    }
+
+    @Test
+    void extensionDeCuadricepsSeparadaPorMaquinaYSentadillaConCinturonFacilDeEncontrar() {
+        assertFirstMatch("extensión de cuádriceps", "Extensión de cuádriceps en máquina");
+        assertFirstMatch("extension cuadriceps discos", "Extensión de cuádriceps en máquina de discos");
+        assertFirstMatch("extension cuadriceps polea", "Extensión de cuádriceps en polea");
+        assertFirstMatch("maquina cinturon", "Sentadilla con cinturón");
+        assertFirstMatch("nordico", "Curl nórdico");
+    }
+
+    private void assertFirstMatch(String query, String expected) {
+        assertThat(mvc.get().uri("/api/exercises").param("q", query))
+            .bodyJson()
+            .hasPathSatisfying("$[0].name", v -> v.assertThat().isEqualTo(expected));
+    }
+
     private void saveSession(long exerciseId, Instant startedAt, String weight, int reps, Integer rir, int sets) {
         UUID id = UUID.randomUUID();
         StringBuilder setsJson = new StringBuilder();

@@ -25,6 +25,28 @@ export const ACTIONS = {
   RETOMAR: { icon: '↺', label: 'Retomar', cls: 'back' },
 };
 
+/** Ejercicios en los que el peso es ayuda (dominadas asistidas, curl nórdico): menos kilos es mejor. */
+export function isAssisted(loadType) {
+  return loadType === 'corporal_asistida';
+}
+
+const ASSISTED_ACTIONS = {
+  ...ACTIONS,
+  SUBIR: { icon: '↓', label: 'Menos asistencia', cls: 'up' },
+  BAJAR: { icon: '↑', label: 'Más asistencia', cls: 'down' },
+};
+
+/** Icono, etiqueta y color de una sugerencia. */
+export function actionOf(s) {
+  return (isAssisted(s.loadType) ? ASSISTED_ACTIONS : ACTIONS)[s.action] ?? ACTIONS.MANTENER;
+}
+
+/** "60 kg"; en los asistidos, "20 kg de asistencia" o "sin asistencia". */
+export function loadText(weightKg, loadType) {
+  if (!isAssisted(loadType)) return `${formatKg(weightKg)} kg`;
+  return Number(weightKg) === 0 ? 'sin asistencia' : `${formatKg(weightKg)} kg de asistencia`;
+}
+
 // --- Volumen por músculo ------------------------------------------------------
 
 /** 'nada' | 'bajo' | 'ok' | 'alto' frente al rango objetivo de series semanales. */
@@ -102,8 +124,8 @@ export function suggestionFor(suggestions, exerciseId, history = []) {
 
 /** "↑ 62,5 kg × 6": lo que se propone, en corto. */
 export function suggestionText(s) {
-  const a = ACTIONS[s.action] ?? ACTIONS.MANTENER;
-  const kg = Number(s.weightKg) === 0 && s.loadType === 'corporal_lastre' ? 'sin lastre' : `${formatKg(s.weightKg)} kg`;
+  const a = actionOf(s);
+  const kg = Number(s.weightKg) === 0 && s.loadType === 'corporal_lastre' ? 'sin lastre' : loadText(s.weightKg, s.loadType);
   return `${a.icon} ${kg} × ${s.repsTarget}`;
 }
 
@@ -151,12 +173,18 @@ export function epley(weightKg, reps) {
 }
 
 /**
- * ¿Alguna serie hecha hoy supera el récord? Sólo con carga externa: en
- * dominadas o fondos la carga real depende del peso corporal.
+ * ¿Alguna serie hecha hoy supera el récord? Con carga externa, más 1RM o más
+ * peso; en los asistidos, menos asistencia que nunca. En dominadas o fondos
+ * no se avisa: la carga real depende del peso corporal.
  */
 export function newRecords(sets, record) {
-  if (!record || record.loadType !== 'externa') return [];
+  if (!record) return [];
   const done = sets.filter((s) => s.done && s.setType !== 'calentamiento');
+  if (isAssisted(record.loadType)) {
+    const least = Math.min(...done.map((s) => Number(s.weightKg)));
+    return least < Number(record.maxWeightKg) ? [{ kind: 'asistencia', value: least }] : [];
+  }
+  if (record.loadType !== 'externa') return [];
   const found = [];
   const bestE1rm = Math.max(0, ...done.map((s) => epley(s.weightKg, s.reps) ?? 0));
   if (record.bestE1rmKg != null && bestE1rm > Number(record.bestE1rmKg)) found.push({ kind: 'e1rm', value: bestE1rm });
